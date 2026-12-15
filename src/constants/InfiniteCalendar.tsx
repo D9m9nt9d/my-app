@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
 import {
   FlatList,
   Pressable,
@@ -53,7 +53,16 @@ function buildMonths(first: number, last: number, cell: number): Month[] {
   return out;
 }
 
-function MonthSection({ item, cell }: { item: Month; cell: number }) {
+// memo: already-rendered months skip re-rendering when more months get loaded
+const MonthSection = memo(function MonthSection({
+  item,
+  cell,
+  onDatePress,
+}: {
+  item: Month;
+  cell: number;
+  onDatePress: (date: Date) => void;
+}) {
   const rows = [];
   for (let row = 0; row < item.rows; row++) {
     const cells = [];
@@ -66,7 +75,7 @@ function MonthSection({ item, cell }: { item: Month; cell: number }) {
         cells.push(
           <View key={col} style={{ width: cell, height: cell, padding: GAP / 2 }}>
             <Pressable
-              onPress={() => console.log(fullDate)}
+              onPress={() => onDatePress(new Date(item.year, item.month, day))}
               accessibilityRole="button"
               accessibilityLabel={fullDate}
               style={({ pressed }) => [styles.square,
@@ -100,12 +109,14 @@ function MonthSection({ item, cell }: { item: Month; cell: number }) {
       {rows}
     </View>
   );
-}
+});
 
 export default function InfiniteCalendar({
   onAddPress,
+  onDatePress,
 }: {
   onAddPress?: () => void;
+  onDatePress?: (date: Date) => void;
 }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -130,6 +141,23 @@ export default function InfiniteCalendar({
     []
   );
 
+  // stable function so FlatList doesnt see a new renderItem on every render
+  // keep the latest onDatePress in a ref so the handler below stays stable,
+  // otherwise an inline callback from the parent would break MonthSection's memo
+  const onDatePressRef = useRef(onDatePress);
+  onDatePressRef.current = onDatePress;
+  const handleDatePress = useCallback(
+    (date: Date) => onDatePressRef.current?.(date),
+    []
+  );
+
+  const renderItem = useCallback(
+    ({ item }: { item: Month }) => (
+      <MonthSection item={item} cell={cell} onDatePress={handleDatePress} />
+    ),
+    [cell, handleDatePress]
+  );
+
   // , { paddingTop: insets.top, paddingBottom: insets.bottom }
 
   return (
@@ -137,7 +165,7 @@ export default function InfiniteCalendar({
       <FlatList
         data={months}
         keyExtractor={(m) => m.key}
-        renderItem={({ item }) => <MonthSection item={item} cell={cell} />}
+        renderItem={renderItem}
         getItemLayout={(_, index) => ({
           length: months[index].height,
           offset: months[index].offset,
@@ -150,6 +178,8 @@ export default function InfiniteCalendar({
         onEndReachedThreshold={THRESHOLD}
         maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
         showsVerticalScrollIndicator={false}
+        windowSize={7} // screens kept mounted (default 21), lower = less memory
+        maxToRenderPerBatch={4}
       />
 
       <View
