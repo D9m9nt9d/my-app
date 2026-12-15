@@ -32,7 +32,7 @@ const TODAY_M = today.getMonth();
 const TODAY_D = today.getDate();
 const CURRENT_ABS = TODAY_Y * 12 + TODAY_M; // absolute month index
 
-const RANGE = 600; // months in each direction from today
+const RANGE = 2400; // 200 years in each direction
 const FIRST = CURRENT_ABS - RANGE;
 const LAST = CURRENT_ABS + RANGE;
 
