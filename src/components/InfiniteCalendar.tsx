@@ -1,4 +1,5 @@
-import { memo, useCallback, useMemo, useRef, useState } from 'react';
+import { MONTH_NAMES } from '@/constants/date';
+import { memo, useCallback, useMemo, useRef } from 'react';
 import {
   FlatList,
   Pressable,
@@ -9,17 +10,11 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-const MONTH_NAMES = [
-  'January', 'February', 'March', 'April', 'May', 'June',
-  'July', 'August', 'September', 'October', 'November', 'December',
-];
-
 const COLUMNS = 5; // squares per row
 const GAP = 4; // space between squares
 const SIDE_PADDING = 8; // x padding
 const HEADER_H = 72; // month label height
 const CHUNK = 24; // months loaded per batch, in each direction
-const THRESHOLD = 4; // how many screens before the edge to start loading new
 
 type Month = {
   key: string;
@@ -36,6 +31,10 @@ const TODAY_Y = today.getFullYear();
 const TODAY_M = today.getMonth();
 const TODAY_D = today.getDate();
 const CURRENT_ABS = TODAY_Y * 12 + TODAY_M; // absolute month index
+
+const RANGE = 600; // months in each direction from today
+const FIRST = CURRENT_ABS - RANGE;
+const LAST = CURRENT_ABS + RANGE;
 
 // Builds months from absolute first index to last, with computed heights/offsets based on cell
 function buildMonths(first: number, last: number, cell: number): Month[] {
@@ -122,23 +121,16 @@ export default function InfiniteCalendar({
   const { width } = useWindowDimensions();
   const cell = Math.floor((width - SIDE_PADDING * 2) / COLUMNS);
 
-  // range only grows, but that's fine since FlatList unmounts the off-screen month sections
-  const [range, setRange] = useState({
-    first: CURRENT_ABS - CHUNK,
-    last: CURRENT_ABS + CHUNK,
-  });
-  const months = useMemo(
-    () => buildMonths(range.first, range.last, cell),
-    [range, cell]
-  );
+  // built once (and again only if the cell size changes)
+  const months = useMemo(() => buildMonths(FIRST, LAST, cell), [cell]);
 
-  const loadPast = useCallback(
-    () => setRange((r) => ({ ...r, first: r.first - CHUNK })),
-    []
-  );
-  const loadFuture = useCallback(
-    () => setRange((r) => ({ ...r, last: r.last + CHUNK })),
-    []
+  const getItemLayout = useCallback(
+    (_: unknown, index: number) => ({
+      length: months[index].height,
+      offset: months[index].offset,
+      index,
+    }),
+    [months]
   );
 
   // stable function so FlatList doesnt see a new renderItem on every render
@@ -166,20 +158,13 @@ export default function InfiniteCalendar({
         data={months}
         keyExtractor={(m) => m.key}
         renderItem={renderItem}
-        getItemLayout={(_, index) => ({
-          length: months[index].height,
-          offset: months[index].offset,
-          index,
-        })}
-        initialScrollIndex={CHUNK} // opens on the current month
-        onStartReached={loadPast}
-        onStartReachedThreshold={THRESHOLD}
-        onEndReached={loadFuture}
-        onEndReachedThreshold={THRESHOLD}
-        maintainVisibleContentPosition={{ minIndexForVisible: 0 }}
+        getItemLayout={getItemLayout}
+        initialScrollIndex={RANGE} // opens on the current month
+        initialNumToRender={4}
+        windowSize={11}
+        scrollsToTop={false}
         showsVerticalScrollIndicator={false}
-        windowSize={7} // screens kept mounted (default 21), lower = less memory
-        maxToRenderPerBatch={4}
+        contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}
       />
 
       <View

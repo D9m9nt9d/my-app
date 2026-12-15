@@ -1,0 +1,214 @@
+import { MONTH_NAMES, WEEKDAY_NAMES } from '@/constants/date';
+import * as ImagePicker from 'expo-image-picker';
+import { useState } from 'react';
+import {
+  Alert,
+  Image,
+  KeyboardAvoidingView,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+const MAX_STORY = 500;
+
+const STORY_PLACEHOLDERS = [
+  'Write a short story about this day...',
+  'Who were you with, and what did you do?',
+  'What would make you remember this day in details after a year?',
+];
+
+export type DateEntry = {
+  imageUri: string | null;
+  story: string;
+};
+
+type Props = {
+  date: Date;
+  initial?: Partial<DateEntry>;
+  onSave: (entry: DateEntry) => void;
+  onCancel: () => void;
+};
+
+export default function DateEditor({ date, initial, onSave, onCancel }: Props) {
+  const insets = useSafeAreaInsets();
+  const [imageUri, setImageUri] = useState<string | null>(initial?.imageUri ?? null);
+  const [story, setStory] = useState(initial?.story ?? '');
+  const [placeholder] = useState(
+    () => STORY_PLACEHOLDERS[Math.floor(Math.random() * STORY_PLACEHOLDERS.length)]
+  );
+
+  const dirty =
+    imageUri !== (initial?.imageUri ?? null) || story !== (initial?.story ?? '');
+  const canSave = !!imageUri || story.length > 0;
+
+  const pickImage = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      aspect: [4, 3],
+      quality: 0.8,
+    });
+    if (!result.canceled) setImageUri(result.assets[0].uri);
+  };
+
+  const handleCancel = () => {
+    if (!dirty) return onCancel();
+    Alert.alert('Discard changes?', 'Your changes to this date will be lost.', [
+      { text: 'Keep editing', style: 'cancel' },
+      { text: 'Discard', style: 'destructive', onPress: onCancel },
+    ]);
+  };
+
+  const handleSave = () => onSave({ imageUri, story });
+
+  return (
+    <KeyboardAvoidingView
+      style={styles.container}
+      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+    >
+      <ScrollView
+        contentContainerStyle={{
+          paddingTop: insets.top + 16,
+          paddingHorizontal: 16,
+          paddingBottom: 24,
+        }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
+        <Text style={styles.weekday}>{WEEKDAY_NAMES[date.getDay()]}</Text>
+        <Text style={styles.title}>
+          {date.getDate()} {MONTH_NAMES[date.getMonth()]} {date.getFullYear()}
+        </Text>
+
+        {/* main image */}
+        <Pressable
+          onPress={pickImage}
+          accessibilityRole="button"
+          accessibilityLabel={imageUri ? 'Change main image' : 'Add main image'}
+          style={styles.imageBox}
+        >
+          {imageUri ? (
+            <Image source={{ uri: imageUri }} style={styles.image} />
+          ) : (
+            <View style={styles.placeholder}>
+              <Text style={styles.placeholderPlus}>+</Text>
+              <Text style={styles.placeholderText}>Add main image</Text>
+            </View>
+          )}
+        </Pressable>
+        {imageUri && (
+          <View style={styles.imageActions}>
+            <Pressable onPress={pickImage} hitSlop={8}>
+              <Text style={styles.link}>Change</Text>
+            </Pressable>
+            <Pressable onPress={() => setImageUri(null)} hitSlop={8}>
+              <Text style={[styles.link, styles.linkDanger]}>Remove</Text>
+            </Pressable>
+          </View>
+        )}
+
+        {/* story */}
+        <Text style={styles.label}>Story</Text>
+        <TextInput
+          value={story}
+          onChangeText={setStory}
+          placeholder={placeholder}
+          placeholderTextColor="#999"
+          multiline
+          maxLength={MAX_STORY}
+          textAlignVertical="top"
+          style={styles.input}
+        />
+        <Text style={styles.counter}>
+          {story.length}/{MAX_STORY}
+        </Text>
+      </ScrollView>
+
+      {/* save / cancel */}
+      <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
+        <Pressable
+          onPress={handleCancel}
+          accessibilityRole="button"
+          style={({ pressed }) => [styles.btn, styles.btnCancel, pressed && styles.pressed]}
+        >
+          <Text style={styles.btnCancelText}>Cancel</Text>
+        </Pressable>
+        <Pressable
+          onPress={handleSave}
+          disabled={!canSave}
+          accessibilityRole="button"
+          style={({ pressed }) => [
+            styles.btn,
+            styles.btnSave,
+            !canSave && styles.disabled,
+            pressed && styles.pressed,
+          ]}
+        >
+          <Text style={styles.btnSaveText}>Save</Text>
+        </Pressable>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { flex: 1, backgroundColor: '#fff' },
+  weekday: { fontSize: 16, color: '#888', marginBottom: 2 },
+  title: { fontSize: 30, fontWeight: '700', color: '#111', marginBottom: 20 },
+
+  imageBox: {
+    width: '100%',
+    aspectRatio: 4 / 3,
+    borderRadius: 14,
+    overflow: 'hidden',
+    backgroundColor: '#f2f2f4',
+  },
+  image: StyleSheet.absoluteFill,
+  placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  placeholderPlus: { fontSize: 40, color: '#2563eb', lineHeight: 44 },
+  placeholderText: { fontSize: 16, color: '#666', marginTop: 4 },
+  imageActions: { flexDirection: 'row', gap: 20, marginTop: 10 },
+  link: { fontSize: 16, color: '#2563eb', fontWeight: '600' },
+  linkDanger: { color: '#dc2626' },
+
+  label: { fontSize: 18, fontWeight: '600', color: '#111', marginTop: 24, marginBottom: 8 },
+  input: {
+    minHeight: 160,
+    borderRadius: 14,
+    backgroundColor: '#f2f2f4',
+    padding: 14,
+    fontSize: 17,
+    lineHeight: 24,
+    color: '#111',
+  },
+  counter: { alignSelf: 'flex-end', marginTop: 6, fontSize: 13, color: '#888' },
+
+  footer: {
+    flexDirection: 'row',
+    gap: 12,
+    paddingHorizontal: 16,
+    paddingTop: 12,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: '#ddd',
+    backgroundColor: '#fff',
+  },
+  btn: {
+    flex: 1,
+    height: 52,
+    borderRadius: 14,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  btnCancel: { backgroundColor: '#f2f2f4' },
+  btnCancelText: { fontSize: 17, fontWeight: '600', color: '#111' },
+  btnSave: { backgroundColor: '#2563eb' },
+  btnSaveText: { fontSize: 17, fontWeight: '600', color: '#fff' },
+  disabled: { opacity: 0.4 },
+  pressed: { opacity: 0.8 },
+});
