@@ -161,8 +161,8 @@ export default function DateEditor({ date, initial, onSave, onCancel }: Props) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  weekday: { fontSize: 16, marginBottom: 2 },
-  title: { fontSize: 30, fontWeight: '700', marginBottom: 20 },
+  weekday: { fontSize: 16, },
+  title: { fontSize: 30, lineHeight: 34,  fontWeight: '700', marginBottom: 16 },
 
   imageBox: {
     width: '100%',
