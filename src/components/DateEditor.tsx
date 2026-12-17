@@ -1,4 +1,5 @@
 import { MONTH_NAMES, WEEKDAY_NAMES } from '@/constants/date';
+import { useTheme } from '@/hooks/use-theme';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import {
@@ -14,6 +15,8 @@ import {
   View,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ThemedText } from './themed-text';
+import { ThemedView } from './themed-view';
 
 const MAX_STORY = 500;
 
@@ -67,9 +70,11 @@ export default function DateEditor({ date, initial, onSave, onCancel }: Props) {
 
   const handleSave = () => onSave({ imageUri, story });
 
+  const theme = useTheme()
+
   return (
     <KeyboardAvoidingView
-      style={styles.container}
+      style={[styles.container, {backgroundColor: theme.background}]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
@@ -81,10 +86,10 @@ export default function DateEditor({ date, initial, onSave, onCancel }: Props) {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
       >
-        <Text style={styles.weekday}>{WEEKDAY_NAMES[date.getDay()]}</Text>
-        <Text style={styles.title}>
+        <ThemedText style={styles.weekday}>{WEEKDAY_NAMES[date.getDay()]}</ThemedText>
+        <ThemedText style={styles.title}>
           {date.getDate()} {MONTH_NAMES[date.getMonth()]} {date.getFullYear()}
-        </Text>
+        </ThemedText>
 
         {/* main image */}
         <Pressable
@@ -96,10 +101,10 @@ export default function DateEditor({ date, initial, onSave, onCancel }: Props) {
           {imageUri ? (
             <Image source={{ uri: imageUri }} style={styles.image} />
           ) : (
-            <View style={styles.placeholder}>
-              <Text style={styles.placeholderPlus}>+</Text>
-              <Text style={styles.placeholderText}>Add main image</Text>
-            </View>
+            <ThemedView themeColor='backgroundElement' style={styles.placeholder}>
+              <ThemedText style={styles.placeholderPlus}>+</ThemedText>
+              <ThemedText style={styles.placeholderText}>Add main image</ThemedText>
+            </ThemedView>
           )}
         </Pressable>
         {imageUri && (
@@ -114,30 +119,33 @@ export default function DateEditor({ date, initial, onSave, onCancel }: Props) {
         )}
 
         {/* story */}
-        <Text style={styles.label}>Story</Text>
+        <ThemedText style={styles.label}>Story</ThemedText>
         <TextInput
           value={story}
           onChangeText={setStory}
           placeholder={placeholder}
-          placeholderTextColor="#999"
+          placeholderTextColor={theme.textSecondary}
           multiline
           maxLength={MAX_STORY}
           textAlignVertical="top"
-          style={styles.input}
+          style={[styles.input, {
+            backgroundColor: theme.backgroundElement,
+            color: theme.text,
+          }]}
         />
-        <Text style={styles.counter}>
+        <Text style={[styles.counter, {color: theme.textSecondary, opacity: 0.8}]}>
           {story.length}/{MAX_STORY}
         </Text>
       </ScrollView>
 
       {/* save / cancel */}
-      <View style={[styles.footer, { paddingBottom: insets.bottom + 12 }]}>
+      <ThemedView style={[styles.footer, { borderTopColor: theme.backgroundSelected, paddingBottom: insets.bottom + 12 }]}>
         <Pressable
           onPress={handleCancel}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.btn, styles.btnCancel, pressed && styles.pressed]}
+          style={({ pressed }) => [styles.btn, pressed && styles.pressed, {backgroundColor: theme.backgroundElement}]}
         >
-          <Text style={styles.btnCancelText}>Cancel</Text>
+          <ThemedText style={styles.btnCancelText}>Cancel</ThemedText>
         </Pressable>
         <Pressable
           onPress={handleSave}
@@ -145,49 +153,46 @@ export default function DateEditor({ date, initial, onSave, onCancel }: Props) {
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.btn,
-            styles.btnSave,
             !canSave && styles.disabled,
             pressed && styles.pressed,
+            {backgroundColor: theme.accentPrimary},
           ]}
         >
-          <Text style={styles.btnSaveText}>Save</Text>
+          <ThemedText themeColor='accentSecondary' style={styles.btnSaveText}>Save</ThemedText>
         </Pressable>
-      </View>
+      </ThemedView>
     </KeyboardAvoidingView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff' },
-  weekday: { fontSize: 16, color: '#888', marginBottom: 2 },
-  title: { fontSize: 30, fontWeight: '700', color: '#111', marginBottom: 20 },
+  container: { flex: 1 },
+  weekday: { fontSize: 16, marginBottom: 2 },
+  title: { fontSize: 30, fontWeight: '700', marginBottom: 20 },
 
   imageBox: {
     width: '100%',
     aspectRatio: 4 / 3,
     borderRadius: 14,
     overflow: 'hidden',
-    backgroundColor: '#f2f2f4',
   },
   image: StyleSheet.absoluteFill,
   placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   placeholderPlus: { fontSize: 40, color: '#2563eb', lineHeight: 44 },
-  placeholderText: { fontSize: 16, color: '#666', marginTop: 4 },
+  placeholderText: { fontSize: 16, marginTop: 4 },
   imageActions: { flexDirection: 'row', gap: 20, marginTop: 10 },
   link: { fontSize: 16, color: '#2563eb', fontWeight: '600' },
   linkDanger: { color: '#dc2626' },
 
-  label: { fontSize: 18, fontWeight: '600', color: '#111', marginTop: 24, marginBottom: 8 },
+  label: { fontSize: 18, fontWeight: '600', marginTop: 24, marginBottom: 8 },
   input: {
     minHeight: 160,
     borderRadius: 14,
-    backgroundColor: '#f2f2f4',
     padding: 14,
     fontSize: 17,
     lineHeight: 24,
-    color: '#111',
   },
-  counter: { alignSelf: 'flex-end', marginTop: 6, fontSize: 13, color: '#888' },
+  counter: { alignSelf: 'flex-end', marginTop: 6, fontSize: 13 },
 
   footer: {
     flexDirection: 'row',
@@ -195,8 +200,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: 16,
     paddingTop: 12,
     borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: '#ddd',
-    backgroundColor: '#fff',
   },
   btn: {
     flex: 1,
@@ -205,10 +208,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  btnCancel: { backgroundColor: '#f2f2f4' },
-  btnCancelText: { fontSize: 17, fontWeight: '600', color: '#111' },
-  btnSave: { backgroundColor: '#2563eb' },
-  btnSaveText: { fontSize: 17, fontWeight: '600', color: '#fff' },
+  btnCancelText: { fontSize: 17, fontWeight: '600' },
+  btnSaveText: { fontSize: 17, fontWeight: '600' },
   disabled: { opacity: 0.4 },
   pressed: { opacity: 0.8 },
 });

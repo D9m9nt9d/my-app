@@ -1,20 +1,21 @@
 import { MONTH_NAMES } from '@/constants/date';
+import { useTheme } from '@/hooks/use-theme';
 import { memo, useCallback, useMemo, useRef } from 'react';
 import {
   FlatList,
   Pressable,
   StyleSheet,
-  Text,
   useWindowDimensions,
-  View,
+  View
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { ThemedText } from './themed-text';
+import { ThemedView } from './themed-view';
 
 const COLUMNS = 5; // squares per row
 const GAP = 4; // space between squares
 const SIDE_PADDING = 8; // x padding
 const HEADER_H = 72; // month label height
-const CHUNK = 24; // months loaded per batch, in each direction
 
 type Month = {
   key: string;
@@ -62,6 +63,9 @@ const MonthSection = memo(function MonthSection({
   cell: number;
   onDatePress: (date: Date) => void;
 }) {
+  const theme = useTheme()
+
+  const style = { width: cell, height: cell, padding: GAP / 2 }
   const rows = [];
   for (let row = 0; row < item.rows; row++) {
     const cells = [];
@@ -72,23 +76,28 @@ const MonthSection = memo(function MonthSection({
         const isToday = item.year === TODAY_Y && item.month === TODAY_M && day === TODAY_D;
         const fullDate = `${day} ${MONTH_NAMES[item.month]} ${item.year}`
         cells.push(
-          <View key={col} style={{ width: cell, height: cell, padding: GAP / 2 }}>
+          <View key={col} style={style}>
             <Pressable
               onPress={() => onDatePress(new Date(item.year, item.month, day))}
               accessibilityRole="button"
               accessibilityLabel={fullDate}
-              style={({ pressed }) => [styles.square,
-              isToday && styles.squareToday,
+              style={({ pressed }) => [styles.square, { backgroundColor: theme.backgroundElement },
+              isToday && { backgroundColor: theme.accentPrimary },
               pressed && { opacity: 0.8 }
               ]}
             >
-              <Text style={[styles.dayText, isToday && styles.dayTextToday]}>{day}</Text>
+              <ThemedText
+                type='dayText'
+                style={[isToday && [styles.dayTextToday, { color: theme.accentSecondary }]]}
+              >
+                {day}
+              </ThemedText>
             </Pressable>
           </View>
         );
       } else {
         cells.push(
-          <View key={col} style={{ width: cell, height: cell, padding: GAP / 2 }} />
+          <View key={col} style={style} />
         );
       }
     }
@@ -102,8 +111,8 @@ const MonthSection = memo(function MonthSection({
   return (
     <View style={{ height: item.height }}>
       <View style={styles.header}>
-        <Text style={styles.monthText}>{MONTH_NAMES[item.month]}</Text>
-        <Text style={styles.yearText}>{item.year}</Text>
+        <ThemedText type='monthText'>{MONTH_NAMES[item.month]}</ThemedText>
+        <ThemedText type='yearText'>{item.year}</ThemedText>
       </View>
       {rows}
     </View>
@@ -152,8 +161,10 @@ export default function InfiniteCalendar({
 
   // , { paddingTop: insets.top, paddingBottom: insets.bottom }
 
+  const theme = useTheme()
+
   return (
-    <View style={[styles.container]}>
+    <ThemedView style={[styles.container]}>
       <FlatList
         data={months}
         keyExtractor={(m) => m.key}
@@ -175,18 +186,18 @@ export default function InfiniteCalendar({
           onPress={onAddPress}
           accessibilityRole="button"
           accessibilityLabel="Add"
-          style={({ pressed }) => [styles.fab, pressed && { opacity: 0.8 }]}
+          style={({ pressed }) => [styles.fab, pressed && { opacity: 0.8 }, { backgroundColor: theme.accentPrimary }]}
         >
-          <View style={styles.plusH} />
-          <View style={styles.plusV} />
+          <ThemedView themeColor='accentSecondary' style={styles.plusH} />
+          <ThemedView themeColor='accentSecondary' style={styles.plusV} />
         </Pressable>
       </View>
-    </View>
+    </ThemedView>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: '#fff', paddingHorizontal: SIDE_PADDING },
+  container: { flex: 1, paddingHorizontal: SIDE_PADDING },
   header: {
     height: HEADER_H,
     paddingHorizontal: 12,
@@ -194,24 +205,18 @@ const styles = StyleSheet.create({
     alignItems: 'flex-end',
     paddingBottom: 12,
   },
-  monthText: { fontSize: 28, fontWeight: '700', color: '#111' },
-  yearText: { fontSize: 28, fontWeight: '400', color: '#888', marginLeft: 8 },
   square: {
     flex: 1,
     borderRadius: 14,
-    backgroundColor: '#f2f2f4',
     alignItems: 'center',
     justifyContent: 'center',
   },
-  squareToday: { backgroundColor: '#2563eb' },
-  dayText: { fontSize: 18, color: '#111' },
-  dayTextToday: { color: '#fff', fontWeight: '700' },
+  dayTextToday: { fontWeight: '700' },
   fabWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   fab: {
     width: 64,
     height: 64,
     borderRadius: 32,
-    backgroundColor: '#2563eb',
     alignItems: 'center',
     justifyContent: 'center',
     elevation: 6, // Android
@@ -220,6 +225,6 @@ const styles = StyleSheet.create({
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
   },
-  plusH: { position: 'absolute', width: 26, height: 3, borderRadius: 2, backgroundColor: '#fff' },
-  plusV: { position: 'absolute', width: 3, height: 26, borderRadius: 2, backgroundColor: '#fff' },
+  plusH: { position: 'absolute', width: 26, height: 3, borderRadius: 2 },
+  plusV: { position: 'absolute', width: 3, height: 26, borderRadius: 2 },
 });
