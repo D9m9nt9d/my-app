@@ -87,8 +87,8 @@ const MonthSection = memo(function MonthSection({
               ]}
             >
               <ThemedText
-                type='dayText'
-                style={[isToday && [styles.dayTextToday, { color: theme.accentSecondary }]]}
+                type='custom'
+                style={[styles.dayText, isToday && [styles.dayTextToday, { color: theme.accentSecondary }]]}
               >
                 {day}
               </ThemedText>
@@ -111,8 +111,8 @@ const MonthSection = memo(function MonthSection({
   return (
     <View style={{ height: item.height }}>
       <View style={styles.header}>
-        <ThemedText type='monthText'>{MONTH_NAMES[item.month]}</ThemedText>
-        <ThemedText type='yearText'>{item.year}</ThemedText>
+        <ThemedText type='custom' style={styles.monthText}>{MONTH_NAMES[item.month]}</ThemedText>
+        <ThemedText type='custom' style={styles.yearText}>{item.year}</ThemedText>
       </View>
       {rows}
     </View>
@@ -211,6 +211,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  monthText: { fontSize: 28, fontWeight: 700 },
+  yearText: { fontSize: 28, fontWeight: 400, opacity: 0.8, marginLeft: 8 },
+  dayText: { fontSize: 18 },
   dayTextToday: { fontWeight: '700' },
   fabWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   fab: {

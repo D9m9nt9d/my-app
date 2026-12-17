@@ -48,7 +48,6 @@ export default function DateEditor({ date, initial, onSave, onCancel }: Props) {
 
   const dirty =
     imageUri !== (initial?.imageUri ?? null) || story !== (initial?.story ?? '');
-  const canSave = !!imageUri || story.length > 0;
 
   const pickImage = async () => {
     const result = await ImagePicker.launchImageLibraryAsync({
@@ -92,12 +91,7 @@ export default function DateEditor({ date, initial, onSave, onCancel }: Props) {
         </ThemedText>
 
         {/* main image */}
-        <Pressable
-          onPress={pickImage}
-          accessibilityRole="button"
-          accessibilityLabel={imageUri ? 'Change main image' : 'Add main image'}
-          style={styles.imageBox}
-        >
+        <View style={styles.imageBox} >
           {imageUri ? (
             <Image source={{ uri: imageUri }} style={styles.image} />
           ) : (
@@ -106,7 +100,7 @@ export default function DateEditor({ date, initial, onSave, onCancel }: Props) {
               <ThemedText style={styles.placeholderText}>Add main image</ThemedText>
             </ThemedView>
           )}
-        </Pressable>
+        </View>
         {imageUri && (
           <View style={styles.imageActions}>
             <Pressable onPress={pickImage} hitSlop={8}>
@@ -133,7 +127,7 @@ export default function DateEditor({ date, initial, onSave, onCancel }: Props) {
             color: theme.text,
           }]}
         />
-        <Text style={[styles.counter, {color: theme.textSecondary, opacity: 0.8}]}>
+        <Text style={[styles.counter, {color: theme.textSecondary}]}>
           {story.length}/{MAX_STORY}
         </Text>
       </ScrollView>
@@ -149,11 +143,11 @@ export default function DateEditor({ date, initial, onSave, onCancel }: Props) {
         </Pressable>
         <Pressable
           onPress={handleSave}
-          disabled={!canSave}
+          disabled={!dirty}
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.btn,
-            !canSave && styles.disabled,
+            !dirty && styles.disabled,
             pressed && styles.pressed,
             {backgroundColor: theme.accentPrimary},
           ]}
@@ -192,7 +186,7 @@ const styles = StyleSheet.create({
     fontSize: 17,
     lineHeight: 24,
   },
-  counter: { alignSelf: 'flex-end', marginTop: 6, fontSize: 13 },
+  counter: { alignSelf: 'flex-end', marginTop: 6, fontSize: 13, opacity: 0.8 },
 
   footer: {
     flexDirection: 'row',

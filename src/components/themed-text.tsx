@@ -4,8 +4,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { Fonts, ThemeColor } from '../constants/theme';
 
 export type ThemedTextProps = TextProps & {
-  type?: 'dayText' | 'monthText' | 'yearText' | 
-   'default' | 'title' | 'small' | 'smallBold' | 'subtitle' | 'link' | 'linkPrimary' | 'code';
+  type?: keyof typeof styles;
   themeColor?: ThemeColor;
 };
 
@@ -16,33 +15,11 @@ export function ThemedText({ style, type = 'default', themeColor, ...rest }: The
 }
 
 const styles = StyleSheet.create({
-  dayText: { fontSize: 18 },
-  monthText: { fontSize: 28, fontWeight: 700 },
-  yearText: { fontSize: 28, fontWeight: 400, opacity: 0.8, marginLeft: 8 },
-  small: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: 500,
-  },
-  smallBold: {
-    fontSize: 14,
-    lineHeight: 20,
-    fontWeight: 700,
-  },
+  custom: { },
   default: {
-    fontSize: 16,
+    fontSize: 17,
     lineHeight: 24,
     fontWeight: 500,
-  },
-  title: {
-    fontSize: 48,
-    fontWeight: 600,
-    lineHeight: 52,
-  },
-  subtitle: {
-    fontSize: 32,
-    lineHeight: 44,
-    fontWeight: 600,
   },
   link: {
     lineHeight: 30,
