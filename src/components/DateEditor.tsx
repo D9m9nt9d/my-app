@@ -33,18 +33,20 @@ export type DateEntry = {
 
 type Props = {
   date: Date;
-  initial?: Partial<DateEntry>;
+  initial?: Partial<DateEntry>; // whats saved
+  draftImageUri?: string | null; // new photo that isn't saved yet
   onSave: (entry: DateEntry) => void;
   onCancel: () => void;
 };
 
-export default function DateEditor({ date, initial, onSave, onCancel }: Props) {
+export default function DateEditor({ date, initial, draftImageUri, onSave, onCancel }: Props) {
   const insets = useSafeAreaInsets();
-  const [imageUri, setImageUri] = useState<string | null>(initial?.imageUri ?? null);
-  const [story, setStory] = useState(initial?.story ?? '');
-  const [placeholder] = useState(
-    () => STORY_PLACEHOLDERS[Math.floor(Math.random() * STORY_PLACEHOLDERS.length)]
+  const [imageUri, setImageUri] = useState<string | null>(
+    draftImageUri ?? initial?.imageUri ?? null
   );
+  const [story, setStory] = useState(initial?.story ?? '');
+  const [saving, setSaving] = useState(false);
+  const [placeholder] = useState(() => STORY_PLACEHOLDERS[Math.floor(Math.random() * STORY_PLACEHOLDERS.length)]);
 
   const dirty =
     imageUri !== (initial?.imageUri ?? null) || story !== (initial?.story ?? '');
@@ -67,13 +69,21 @@ export default function DateEditor({ date, initial, onSave, onCancel }: Props) {
     ]);
   };
 
-  const handleSave = () => onSave({ imageUri, story });
+  const handleSave = async () => {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await onSave({ imageUri, story });
+    } finally {
+      setSaving(false);
+    }
+  };
 
   const theme = useTheme()
 
   return (
     <KeyboardAvoidingView
-      style={[styles.container, {backgroundColor: theme.background}]}
+      style={[styles.container, { backgroundColor: theme.background }]}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
@@ -95,10 +105,17 @@ export default function DateEditor({ date, initial, onSave, onCancel }: Props) {
           {imageUri ? (
             <Image source={{ uri: imageUri }} style={styles.image} />
           ) : (
-            <ThemedView themeColor='backgroundElement' style={styles.placeholder}>
-              <ThemedText style={styles.placeholderPlus}>+</ThemedText>
-              <ThemedText style={styles.placeholderText}>Add main image</ThemedText>
-            </ThemedView>
+            <Pressable
+              onPress={pickImage}
+              accessibilityRole="button"
+              accessibilityLabel="Add main image"
+              style={styles.imageBox}
+            >
+              <ThemedView themeColor='backgroundElement' style={styles.placeholder}>
+                <ThemedText style={styles.placeholderPlus}>+</ThemedText>
+                <ThemedText style={styles.placeholderText}>Add main image</ThemedText>
+              </ThemedView>
+            </Pressable>
           )}
         </View>
         {imageUri && (
@@ -127,7 +144,7 @@ export default function DateEditor({ date, initial, onSave, onCancel }: Props) {
             color: theme.text,
           }]}
         />
-        <Text style={[styles.counter, {color: theme.textSecondary}]}>
+        <Text style={[styles.counter, { color: theme.textSecondary }]}>
           {story.length}/{MAX_STORY}
         </Text>
       </ScrollView>
@@ -137,19 +154,19 @@ export default function DateEditor({ date, initial, onSave, onCancel }: Props) {
         <Pressable
           onPress={handleCancel}
           accessibilityRole="button"
-          style={({ pressed }) => [styles.btn, pressed && styles.pressed, {backgroundColor: theme.backgroundElement}]}
+          style={({ pressed }) => [styles.btn, pressed && styles.pressed, { backgroundColor: theme.backgroundElement }]}
         >
           <ThemedText style={styles.btnCancelText}>Cancel</ThemedText>
         </Pressable>
         <Pressable
           onPress={handleSave}
-          disabled={!dirty}
+          disabled={!dirty || saving}
           accessibilityRole="button"
           style={({ pressed }) => [
             styles.btn,
             !dirty && styles.disabled,
             pressed && styles.pressed,
-            {backgroundColor: theme.accentPrimary},
+            { backgroundColor: theme.accentPrimary },
           ]}
         >
           <ThemedText themeColor='accentSecondary' style={styles.btnSaveText}>Save</ThemedText>
@@ -162,7 +179,7 @@ export default function DateEditor({ date, initial, onSave, onCancel }: Props) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   weekday: { fontSize: 16, },
-  title: { fontSize: 30, lineHeight: 34,  fontWeight: '700', marginBottom: 16 },
+  title: { fontSize: 30, lineHeight: 34, fontWeight: '700', marginBottom: 16 },
 
   imageBox: {
     width: '100%',

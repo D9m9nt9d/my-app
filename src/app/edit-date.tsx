@@ -13,15 +13,17 @@ export default function EditDate() {
   const initial = useMemo(() => {
     const saved = getEntry(day);
     return {
-      imageUri: getDraftImage() ?? saved?.imageUri ?? null,
+      imageUri: saved?.imageUri ?? null,
       story: saved?.story ?? '',
     };
   }, [day]);
-
+  const draftImageUri = useMemo(() => getDraftImage(), []);
+  
   return (
     <DateEditor
       date={day}
       initial={initial}
+      draftImageUri={draftImageUri}
       onSave={async (entry) => {
         try {
           await saveEntry(day, entry);
