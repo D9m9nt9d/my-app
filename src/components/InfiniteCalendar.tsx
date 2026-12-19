@@ -2,8 +2,10 @@ import { MONTH_NAMES } from '@/constants/date';
 import { toDateKey } from '@/entryStorage';
 import { useTheme } from '@/hooks/use-theme';
 import { Image } from 'expo-image';
-import { memo, useCallback, useMemo, useRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Animated,
+  BackHandler,
   FlatList,
   Pressable,
   StyleSheet,
@@ -18,6 +20,17 @@ const COLUMNS = 5; // squares per row
 const GAP = 4; // space between squares
 const SIDE_PADDING = 4; // x padding
 const HEADER_H = 72; // month label height
+
+const FAB_SIZE = 64;
+const HOLD_MS = 750;
+const BAR_MAX_WIDTH = 340;
+const WINDOW_SIZE = 11;
+const JUMP_WINDOW_STEPS = [1, 3, 5, WINDOW_SIZE];
+const GROW_STEP_MS = 200;
+const ADD_OPTIONS = [
+  { id: 'today', label: 'Today' },
+  { id: 'settings', label: 'Settings' },
+];
 
 type Month = {
   key: string;
@@ -96,59 +109,54 @@ const MonthSection = memo(function MonthSection({
 }) {
   const theme = useTheme()
 
-  const style = { width: cell, height: cell, padding: GAP / 2 }
+  const squareSize = cell - GAP;
   const rows = [];
   for (let row = 0; row < item.rows; row++) {
     const cells = [];
     for (let col = 0; col < COLUMNS; col++) {
       const day = row * COLUMNS + col + 1;
-      const valid = day <= item.days; // draw empty squares if its not an actual date, because of center alignment
-      if (valid) {
-        const isToday = item.year === TODAY_Y && item.month === TODAY_M && day === TODAY_D;
-        const fullDate = `${day} ${MONTH_NAMES[item.month]} ${item.year}`
-        const imageUri = images[toDateKey(new Date(item.year, item.month, day))];
-        const hasImage = !!imageUri;
-        cells.push(
-          <View key={col} style={style}>
-            <Pressable
-              onPress={() => onDatePress(new Date(item.year, item.month, day))}
-              accessibilityRole="button"
-              accessibilityLabel={fullDate}
-              style={({ pressed }) => [styles.square, { backgroundColor: theme.backgroundElement },
-              isToday && (hasImage
-                ? [styles.squareTodayImage, { borderColor: theme.accentPrimary }]
-                : { backgroundColor: theme.accentPrimary }
-              ),
-              pressed && { opacity: 0.8 }
+      if (day > item.days) break;
+      const isToday = item.year === TODAY_Y && item.month === TODAY_M && day === TODAY_D;
+      const fullDate = `${day} ${MONTH_NAMES[item.month]} ${item.year}`
+      const imageUri = images[toDateKey(new Date(item.year, item.month, day))];
+      const hasImage = !!imageUri;
+      cells.push(
+        <Pressable
+          key={col}
+          onPress={() => onDatePress(new Date(item.year, item.month, day))}
+          accessibilityRole="button"
+          accessibilityLabel={fullDate}
+          style={({ pressed }) => [
+            styles.square,
+            { width: squareSize, height: squareSize, margin: GAP / 2, backgroundColor: theme.backgroundElement },
+            isToday && (hasImage
+              ? [styles.squareTodayImage, { borderColor: theme.accentPrimary }]
+              : { backgroundColor: theme.accentPrimary }
+            ),
+            pressed && { opacity: 0.8 },
+          ]}
+        >
+          {hasImage
+            ? (<Image
+              source={{ uri: imageUri }}
+              style={StyleSheet.absoluteFill}
+              contentFit="cover"
+              recyclingKey={imageUri}
+            />)
+            : (<ThemedText
+              type='custom'
+              style={[
+                styles.dayText,
+                isToday && [styles.dayTextToday, { color: theme.accentSecondary }],
               ]}
-            >
-              {hasImage
-                ? (<Image
-                  source={{ uri: imageUri }}
-                  style={StyleSheet.absoluteFill}
-                  contentFit="cover"
-                  recyclingKey={imageUri}
-                />)
-                : (<ThemedText
-                  type='custom'
-                  style={[
-                    styles.dayText,
-                    isToday && [styles.dayTextToday, { color: theme.accentSecondary }],
-                  ]}
-                >{day}
-                </ThemedText>)
-              }
-            </Pressable>
-          </View>
-        );
-      } else {
-        cells.push(
-          <View key={col} style={style} />
-        );
-      }
+            >{day}
+            </ThemedText>)
+          }
+        </Pressable>
+      );
     }
     rows.push(
-      <View key={row} style={{ flexDirection: 'row', height: cell, alignSelf: 'center' }}>
+      <View key={row} style={{ flexDirection: 'row', height: cell, width: cell * COLUMNS, alignSelf: 'center' }}>
         {cells}
       </View>
     );
@@ -165,12 +173,135 @@ const MonthSection = memo(function MonthSection({
   );
 }, sameMonthProps);
 
+function AddButton({
+  bottom,
+  onPress,
+  onOptionPress,
+}: {
+  bottom: number;
+  onPress?: () => void;
+  onOptionPress?: (id: string) => void;
+}) {
+  const theme = useTheme();
+  const { width } = useWindowDimensions();
+  const barWidth = Math.min(width - 32, BAR_MAX_WIDTH);
+
+  const [open, setOpen] = useState(false);
+  const progress = useRef(new Animated.Value(0)).current;
+
+  const setBarOpen = useCallback(
+    (next: boolean) => {
+      setOpen(next);
+      Animated.spring(progress, {
+        toValue: next ? 1 : 0,
+        useNativeDriver: false, // animating width can't use the native driver
+        speed: 14,
+        bounciness: 6,
+      }).start();
+    },
+    [progress]
+  );
+
+  // android back button closes the bar first
+  useEffect(() => {
+    if (!open) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      setBarOpen(false);
+      return true;
+    });
+    return () => sub.remove();
+  }, [open, setBarOpen]);
+
+  const animatedWidth = progress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [FAB_SIZE, barWidth],
+    extrapolate: 'clamp',
+  });
+  const plusOpacity = progress.interpolate({
+    inputRange: [0, 0.4],
+    outputRange: [1, 0],
+    extrapolate: 'clamp',
+  });
+  const optionsOpacity = progress.interpolate({
+    inputRange: [0.5, 1],
+    outputRange: [0, 1],
+    extrapolate: 'clamp',
+  });
+
+  return (
+    <>
+      {/* tapping anywhere outside the bar closes it */}
+      {open && (
+        <Pressable
+          style={StyleSheet.absoluteFill}
+          onPress={() => setBarOpen(false)}
+          accessibilityRole="button"
+          accessibilityLabel="Close options"
+        />
+      )}
+
+      <View pointerEvents="box-none" style={[styles.fabWrap, { bottom }]}>
+        {/* outer view carries the shadow, the inner one clips the content to the pill shape */}
+        <Animated.View
+          style={[styles.fab, { width: animatedWidth, backgroundColor: theme.accentPrimary }]}
+        >
+          <View style={styles.fabClip}>
+            <Pressable
+              onPress={onPress}
+              onLongPress={() => setBarOpen(true)}
+              delayLongPress={HOLD_MS}
+              disabled={open}
+              accessibilityRole="button"
+              accessibilityLabel="Add"
+              accessibilityHint="Hold to show more options"
+              style={({ pressed }) => [styles.fabPress, pressed && { opacity: 0.8 }]}
+            >
+              <Animated.View style={[styles.plus, { opacity: plusOpacity }]}>
+                <ThemedView themeColor='accentSecondary' style={styles.plusH} />
+                <ThemedView themeColor='accentSecondary' style={styles.plusV} />
+              </Animated.View>
+            </Pressable>
+
+            <Animated.View
+              pointerEvents={open ? 'auto' : 'none'}
+              style={[styles.options, { opacity: optionsOpacity }]}
+            >
+              {ADD_OPTIONS.map((option) => (
+                <Pressable
+                  key={option.id}
+                  onPress={() => {
+                    setBarOpen(false);
+                    onOptionPress?.(option.id);
+                  }}
+                  accessibilityRole="button"
+                  accessibilityLabel={option.label}
+                  style={({ pressed }) => [styles.option, pressed && { opacity: 0.6 }]}
+                >
+                  <ThemedText
+                    themeColor='accentSecondary'
+                    numberOfLines={1}
+                    style={styles.optionText}
+                  >
+                    {option.label}
+                  </ThemedText>
+                </Pressable>
+              ))}
+            </Animated.View>
+          </View>
+        </Animated.View>
+      </View>
+    </>
+  );
+}
+
 export default function InfiniteCalendar({
   onAddPress,
+  onOptionPress,
   onDatePress,
   images = NO_IMAGES
 }: {
   onAddPress?: () => void;
+  onOptionPress?: (id: string) => void;
   onDatePress?: (date: Date) => void;
   images?: Record<string, string>; // date key (YYYY-MM-DD) -> image uri
 }) {
@@ -179,6 +310,31 @@ export default function InfiniteCalendar({
   const cell = Math.floor((width - SIDE_PADDING * 2) / COLUMNS);
 
   const months = useMemo(() => buildMonths(FIRST, LAST, cell), [cell]);
+
+  const listRef = useRef<FlatList<Month>>(null);
+
+  const [windowSize, setWindowSize] = useState(WINDOW_SIZE);
+  const growTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(growTimer.current), []);
+
+  const growWindow: (step: number) => void = useCallback((step) => {
+    setWindowSize(JUMP_WINDOW_STEPS[step]);
+    if (step < JUMP_WINDOW_STEPS.length - 1) {
+      growTimer.current = setTimeout(() => growWindow(step + 1), GROW_STEP_MS);
+    }
+  }, []);
+
+  const handleOptionPress = useCallback(
+    (id: string) => {
+      if (id === 'today') {
+        clearTimeout(growTimer.current);
+        growWindow(0);
+        listRef.current?.scrollToIndex({ index: RANGE, animated: false });
+      }
+      onOptionPress?.(id);
+    },
+    [onOptionPress, growWindow]
+  );
 
   const getItemLayout = useCallback(
     (_: unknown, index: number) => ({
@@ -208,37 +364,27 @@ export default function InfiniteCalendar({
 
   // , { paddingTop: insets.top, paddingBottom: insets.bottom }
 
-  const theme = useTheme()
-
   return (
     <ThemedView style={[styles.container]}>
       <FlatList
+        ref={listRef}
         data={months}
         keyExtractor={(m) => m.key}
         renderItem={renderItem}
         getItemLayout={getItemLayout}
         initialScrollIndex={RANGE} // opens on the current month
         initialNumToRender={4}
-        windowSize={11}
+        windowSize={windowSize}
         scrollsToTop={false}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: insets.bottom + 120 }}
       />
 
-      <View
-        pointerEvents="box-none"
-        style={[styles.fabWrap, { bottom: insets.bottom + 24 }]}
-      >
-        <Pressable
-          onPress={onAddPress}
-          accessibilityRole="button"
-          accessibilityLabel="Add"
-          style={({ pressed }) => [styles.fab, pressed && { opacity: 0.8 }, { backgroundColor: theme.accentPrimary }]}
-        >
-          <ThemedView themeColor='accentSecondary' style={styles.plusH} />
-          <ThemedView themeColor='accentSecondary' style={styles.plusV} />
-        </Pressable>
-      </View>
+      <AddButton
+        bottom={insets.bottom + 24}
+        onPress={onAddPress}
+        onOptionPress={handleOptionPress}
+      />
     </ThemedView>
   );
 }
@@ -253,7 +399,6 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   square: {
-    flex: 1,
     borderRadius: 14,
     alignItems: 'center',
     justifyContent: 'center',
@@ -266,17 +411,36 @@ const styles = StyleSheet.create({
   dayTextToday: { fontWeight: 600 },
   fabWrap: { position: 'absolute', left: 0, right: 0, alignItems: 'center' },
   fab: {
-    width: 64,
-    height: 64,
-    borderRadius: 32,
-    alignItems: 'center',
-    justifyContent: 'center',
+    height: FAB_SIZE,
+    borderRadius: FAB_SIZE / 2,
     elevation: 6, // Android
     shadowColor: '#000', // iOS
     shadowOpacity: 0.25,
     shadowRadius: 8,
     shadowOffset: { width: 0, height: 4 },
   },
+  fabClip: { flex: 1, borderRadius: FAB_SIZE / 2, overflow: 'hidden' },
+  fabPress: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  plus: { width: 26, height: 26, alignItems: 'center', justifyContent: 'center' },
   plusH: { position: 'absolute', width: 26, height: 3, borderRadius: 2 },
   plusV: { position: 'absolute', width: 3, height: 26, borderRadius: 2 },
+  options: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    flexDirection: 'row',
+    alignItems: 'center',
+  },
+  option: { flex: 1, height: '100%', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 8 },
+  optionText: { fontSize: 15, fontWeight: 600 },
 });
