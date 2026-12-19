@@ -46,6 +46,8 @@ export default function DateEditor({ date, initial, draftImageUri, onSave, onCan
   );
   const [story, setStory] = useState(initial?.story ?? '');
   const [saving, setSaving] = useState(false);
+  const hasSaved = !!(initial?.imageUri || initial?.story);
+  const [editing, setEditing] = useState(!hasSaved || !!draftImageUri);
   const [placeholder] = useState(() => STORY_PLACEHOLDERS[Math.floor(Math.random() * STORY_PLACEHOLDERS.length)]);
 
   const dirty =
@@ -61,11 +63,21 @@ export default function DateEditor({ date, initial, draftImageUri, onSave, onCan
     if (!result.canceled) setImageUri(result.assets[0].uri);
   };
 
+  const leaveEditing = () => {
+    if (hasSaved && !draftImageUri) {
+      setImageUri(initial?.imageUri ?? null);
+      setStory(initial?.story ?? '');
+      setEditing(false);
+    } else {
+      onCancel();
+    }
+  };
+
   const handleCancel = () => {
-    if (!dirty) return onCancel();
+    if (!dirty) return leaveEditing();
     Alert.alert('Discard changes?', 'Your changes to this date will be lost.', [
       { text: 'Keep editing', style: 'cancel' },
-      { text: 'Discard', style: 'destructive', onPress: onCancel },
+      { text: 'Discard', style: 'destructive', onPress: leaveEditing },
     ]);
   };
 
@@ -101,7 +113,7 @@ export default function DateEditor({ date, initial, draftImageUri, onSave, onCan
         </ThemedText>
 
         {/* main image */}
-        <View style={styles.imageBox} >
+        {(imageUri || editing) && <View style={styles.imageBox} >
           {imageUri ? (
             <Image source={{ uri: imageUri }} style={styles.image} />
           ) : (
@@ -117,8 +129,8 @@ export default function DateEditor({ date, initial, draftImageUri, onSave, onCan
               </ThemedView>
             </Pressable>
           )}
-        </View>
-        {imageUri && (
+        </View>}
+        {editing && imageUri && (
           <View style={styles.imageActions}>
             <Pressable onPress={pickImage} hitSlop={8}>
               <Text style={styles.link}>Change</Text>
@@ -130,6 +142,7 @@ export default function DateEditor({ date, initial, draftImageUri, onSave, onCan
         )}
 
         {/* story */}
+        {editing ? (<>
         <ThemedText style={styles.label}>Story</ThemedText>
         <TextInput
           value={story}
@@ -147,10 +160,30 @@ export default function DateEditor({ date, initial, draftImageUri, onSave, onCan
         <Text style={[styles.counter, { color: theme.textSecondary }]}>
           {story.length}/{MAX_STORY}
         </Text>
+        </>) : !!story && (<>
+          <ThemedText style={styles.label}>Story</ThemedText>
+          <ThemedText style={styles.storyText}>{story}</ThemedText>
+        </>)}
       </ScrollView>
 
       {/* save / cancel */}
       <ThemedView style={[styles.footer, { borderTopColor: theme.backgroundSelected, paddingBottom: insets.bottom + 12 }]}>
+        {!editing ? (<>
+          <Pressable
+            onPress={onCancel}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.btn, pressed && styles.pressed, { backgroundColor: theme.backgroundElement }]}
+          >
+            <ThemedText style={styles.btnCancelText}>Back</ThemedText>
+          </Pressable>
+          <Pressable
+            onPress={() => setEditing(true)}
+            accessibilityRole="button"
+            style={({ pressed }) => [styles.btn, pressed && styles.pressed, { backgroundColor: theme.accentPrimary }]}
+          >
+            <ThemedText themeColor='accentSecondary' style={styles.btnSaveText}>Edit</ThemedText>
+          </Pressable>
+        </>) : (<>
         <Pressable
           onPress={handleCancel}
           accessibilityRole="button"
@@ -171,6 +204,7 @@ export default function DateEditor({ date, initial, draftImageUri, onSave, onCan
         >
           <ThemedText themeColor='accentSecondary' style={styles.btnSaveText}>Save</ThemedText>
         </Pressable>
+        </>)}
       </ThemedView>
     </KeyboardAvoidingView>
   );
@@ -203,6 +237,7 @@ const styles = StyleSheet.create({
     fontSize: 17,
     lineHeight: 24,
   },
+  storyText: { fontSize: 17, lineHeight: 24 },
   counter: { alignSelf: 'flex-end', marginTop: 6, fontSize: 13, opacity: 0.8 },
 
   footer: {
