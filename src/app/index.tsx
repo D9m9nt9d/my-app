@@ -30,6 +30,9 @@ export default function Home() {
       images={images}
       onAddPress={handleAdd}
       onDatePress={(date) => openEditor(date)}
+      onOptionPress={(id) => {
+        if (id === 'settings') router.push('/settings');
+      }}
     />
   );
 }

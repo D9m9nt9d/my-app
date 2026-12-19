@@ -7,8 +7,8 @@ export type ThemedViewProps = ViewProps & {
   themeColor?: ThemeColor;
 };
 
-export function ThemedView({ style, themeColor, ...otherProps }: ThemedViewProps) {
+export function ThemedView({ style, themeColor = 'background', ...otherProps }: ThemedViewProps) {
   const theme = useTheme();
 
-  return <View style={[{ backgroundColor: theme[themeColor ?? 'background'] }, style]} {...otherProps} />;
+  return <View style={[{ backgroundColor: theme[themeColor] }, style]} {...otherProps} />;
 }

@@ -8,10 +8,10 @@ export type ThemedTextProps = TextProps & {
   themeColor?: ThemeColor;
 };
 
-export function ThemedText({ style, type = 'default', themeColor, ...rest }: ThemedTextProps) {
+export function ThemedText({ style, type = 'default', themeColor = 'text', ...rest }: ThemedTextProps) {
   const theme = useTheme();
 
-  return <Text style={[{ color: theme[themeColor ?? 'text'] }, styles[type], style]} {...rest} />;
+  return <Text style={[{ color: theme[themeColor] }, styles[type], style]} {...rest} />;
 }
 
 const styles = StyleSheet.create({
@@ -19,6 +19,11 @@ const styles = StyleSheet.create({
   default: {
     fontSize: 17,
     lineHeight: 24,
+    fontWeight: 500,
+  },
+  small: {
+    fontSize: 14,
+    lineHeight: 20,
     fontWeight: 500,
   },
   link: {

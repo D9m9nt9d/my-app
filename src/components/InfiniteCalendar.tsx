@@ -339,8 +339,6 @@ export default function InfiniteCalendar({
     [cell, images, handleDatePress]
   );
 
-  // , { paddingTop: insets.top, paddingBottom: insets.bottom }
-
   return (
     <ThemedView style={[styles.container]}>
       <FlashList

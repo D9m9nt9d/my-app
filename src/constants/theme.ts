@@ -14,6 +14,8 @@ export const Colors = {
     backgroundElement: '#F0F0F3',
     backgroundSelected: '#E0E1E6',
     textSecondary: '#60646C',
+    track: '#a8a8a8',
+    thumb: '#f0f0f0',
     accentPrimary: '#2563eb',
     accentSecondary: '#fff',
   },
@@ -23,6 +25,8 @@ export const Colors = {
     backgroundElement: '#212225',
     backgroundSelected: '#2E3135',
     textSecondary: '#B0B4BA',
+    track: '#585858',
+    thumb: '#323232',
     accentPrimary: '#2563eb',
     accentSecondary: '#fff',
   },
@@ -55,15 +59,15 @@ export const Fonts = Platform.select({
   },
 });
 
-export const Spacing = {
-  half: 2,
-  one: 4,
-  two: 8,
-  three: 16,
-  four: 24,
-  five: 32,
-  six: 64,
-} as const;
+// export const Spacing = {
+//   half: 2,
+//   one: 4,
+//   two: 8,
+//   three: 16,
+//   four: 24,
+//   five: 32,
+//   six: 64,
+// } as const;
 
-export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
-export const MaxContentWidth = 800;
+// export const BottomTabInset = Platform.select({ ios: 50, android: 80 }) ?? 0;
+// export const MaxContentWidth = 800;
