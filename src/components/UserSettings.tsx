@@ -1,4 +1,12 @@
+import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
+import {
+  applyThemePreference,
+  loadSettings,
+  saveSettings,
+  Settings,
+  ThemePreference,
+} from '@/settingsStorage';
 import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -20,20 +28,35 @@ const SETTINGS: ToggleSetting[] = [
   { id: 'setting-4', label: 'Placeholder setting 4', description: 'Short description of what this does', defaultValue: true },
 ];
 
+const THEME_OPTIONS: { id: ThemePreference; label: string }[] = [
+  { id: 'light', label: 'Light' },
+  { id: 'dark', label: 'Dark' },
+  { id: 'system', label: 'Automatic' },
+];
+
 type Props = {
   onBack?: () => void;
 };
 
 export default function UserSettings({ onBack }: Props) {
   const theme = useTheme();
+  const scheme = useColorScheme();
   const insets = useSafeAreaInsets();
 
-  const [values, setValues] = useState<Record<string, boolean>>(() =>
-    Object.fromEntries(SETTINGS.map((s) => [s.id, s.defaultValue]))
-  );
+  const [settings, setSettings] = useState<Settings>(loadSettings);
+
+  const update = (next: Settings) => {
+    setSettings(next);
+    saveSettings(next);
+  };
+
+  const setThemePreference = (themePreference: ThemePreference) => {
+    applyThemePreference(themePreference);
+    update({ ...settings, theme: themePreference });
+  };
 
   const toggle = (id: string, value: boolean) =>
-    setValues((prev) => ({ ...prev, [id]: value }));
+    update({ ...settings, toggles: { ...settings.toggles, [id]: value } });
 
   return (
     <ThemedView style={styles.container}>
@@ -57,11 +80,43 @@ export default function UserSettings({ onBack }: Props) {
           </Pressable>
         )}
 
-        <ThemedText style={styles.title}>Settings</ThemedText>
+        <ThemedText key={`title-${scheme}`} style={styles.title}>Settings</ThemedText>
+
+        <ThemedView themeColor='backgroundElement' style={[styles.card, styles.themeCard]}>
+          <ThemedText key={`label-${scheme}`} style={styles.label}>Theme</ThemedText>
+          <ThemedText key={`desc-${scheme}`} themeColor='textSecondary' type='small'>
+            Automatic uses your phone's theme
+          </ThemedText>
+          <ThemedView themeColor='backgroundSelected' style={styles.segments}>
+            {THEME_OPTIONS.map((option) => {
+              const selected = settings.theme === option.id;
+              return (
+                <Pressable
+                  key={option.id}
+                  onPress={() => setThemePreference(option.id)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`${option.label} theme`}
+                  style={[
+                    styles.segment,
+                    selected && { backgroundColor: theme.accentPrimary },
+                  ]}
+                >
+                  <ThemedText
+                    themeColor={selected ? 'accentSecondary' : 'text'}
+                    style={styles.segmentText}
+                  >
+                    {option.label}
+                  </ThemedText>
+                </Pressable>
+              );
+            })}
+          </ThemedView>
+        </ThemedView>
 
         <ThemedView themeColor='backgroundElement' style={styles.card}>
           {SETTINGS.map((setting, index) => {
-            const value = values[setting.id]
+            const value = settings.toggles[setting.id] ?? setting.defaultValue
             return (
               <View
                 key={setting.id}
@@ -101,6 +156,10 @@ const styles = StyleSheet.create({
   backText: { fontSize: 17, fontWeight: '600' },
   title: { fontSize: 30, lineHeight: 34, fontWeight: '700', marginBottom: 16 },
   card: { borderRadius: 14, overflow: 'hidden' },
+  themeCard: { padding: 16, marginBottom: 16 },
+  segments: { flexDirection: 'row', borderRadius: 10, padding: 3, marginTop: 10 },
+  segment: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 8 },
+  segmentText: { fontWeight: 600 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
