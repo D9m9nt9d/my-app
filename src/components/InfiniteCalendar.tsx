@@ -16,7 +16,6 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
-const COLUMNS = 5; // squares per row
 const GAP = 4; // space between squares
 const SIDE_PADDING = 4; // x padding
 const HEADER_H = 72; // month label height
@@ -46,18 +45,18 @@ const TODAY_M = today.getMonth();
 const TODAY_D = today.getDate();
 const CURRENT_ABS = TODAY_Y * 12 + TODAY_M; // absolute month index
 
-const RANGE = 2400; // 200 years in each direction
+const RANGE = 600; // 200 years in each direction
 const FIRST = CURRENT_ABS - RANGE;
 const LAST = CURRENT_ABS + RANGE;
 
 // Builds months from absolute first index to last, with heights based on cell
-function buildMonths(first: number, last: number, cell: number): Month[] {
+function buildMonths(first: number, last: number, cell: number, columns: number): Month[] {
   const out: Month[] = [];
   for (let abs = first; abs <= last; abs++) {
     const year = Math.floor(abs / 12);
     const month = abs % 12;
     const days = new Date(year, month + 1, 0).getDate();
-    const rows = Math.ceil(days / COLUMNS);
+    const rows = Math.ceil(days / columns);
     const height = HEADER_H + rows * cell;
     out.push({ key: `${year}-${month}`, year, month, days, rows, height });
   }
@@ -93,11 +92,13 @@ function sameMonthProps(prev: MonthSectionProps, next: MonthSectionProps) {
 const MonthSection = memo(function MonthSection({
   item,
   cell,
+  columns,
   images,
   onDatePress,
 }: {
   item: Month;
   cell: number;
+  columns: number;
   images: Record<string, string>;
   onDatePress: (date: Date) => void;
 }) {
@@ -107,8 +108,8 @@ const MonthSection = memo(function MonthSection({
   const rows = [];
   for (let row = 0; row < item.rows; row++) {
     const cells = [];
-    for (let col = 0; col < COLUMNS; col++) {
-      const day = row * COLUMNS + col + 1;
+    for (let col = 0; col < columns; col++) {
+      const day = row * columns + col + 1;
       if (day > item.days) break;
       const isToday = item.year === TODAY_Y && item.month === TODAY_M && day === TODAY_D;
       const fullDate = `${day} ${MONTH_NAMES[item.month]} ${item.year}`
@@ -150,7 +151,7 @@ const MonthSection = memo(function MonthSection({
       );
     }
     rows.push(
-      <View key={row} style={{ flexDirection: 'row', height: cell, width: cell * COLUMNS, alignSelf: 'center' }}>
+      <View key={row} style={{ flexDirection: 'row', height: cell, width: cell * columns, alignSelf: 'center' }}>
         {cells}
       </View>
     );
@@ -292,26 +293,26 @@ export default function InfiniteCalendar({
   onAddPress,
   onOptionPress,
   onDatePress,
-  images = NO_IMAGES
+  images = NO_IMAGES,
+  columns = 5,
 }: {
   onAddPress?: () => void;
   onOptionPress?: (id: string) => void;
   onDatePress?: (date: Date) => void;
   images?: Record<string, string>; // date key (YYYY-MM-DD) -> image uri
+  columns?: number;
 }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const cell = Math.floor((width - SIDE_PADDING * 2) / COLUMNS);
+  const cell = Math.floor((width - SIDE_PADDING * 2) / columns);
 
-  const months = useMemo(() => buildMonths(FIRST, LAST, cell), [cell]);
+  const months = useMemo(() => buildMonths(FIRST, LAST, cell, columns), [cell, columns]);
 
   const listRef = useRef<FlashListRef<Month>>(null);
 
-  // initialScrollIndex leaves a black screen in dev mode, so there the list opens
-  // at the top, then tries to jump to the current month once loaded
+  const [ready, setReady] = useState(false);
   const handleLoad = useCallback(() => {
-    if (!__DEV__) return;
-    listRef.current?.scrollToIndex({ index: RANGE, animated: false });
+    listRef.current?.scrollToIndex({ index: RANGE, animated: true }).finally(() => setReady(true));
   }, []);
 
   const handleOptionPress = useCallback(
@@ -334,13 +335,13 @@ export default function InfiniteCalendar({
 
   const renderItem = useCallback(
     ({ item }: { item: Month }) => (
-      <MonthSection item={item} cell={cell} images={images} onDatePress={handleDatePress} />
+      <MonthSection item={item} cell={cell} columns={columns} images={images} onDatePress={handleDatePress} />
     ),
     [cell, images, handleDatePress]
   );
 
   return (
-    <ThemedView style={[styles.container]}>
+    <ThemedView style={[styles.container, { opacity: ready ? 1 : 0 }]}>
       <FlashList
         ref={listRef}
         data={months}
@@ -348,7 +349,6 @@ export default function InfiniteCalendar({
         keyExtractor={(m) => m.key}
         renderItem={renderItem}
         getItemType={(m) => m.rows}
-        initialScrollIndex={__DEV__ ? undefined : RANGE} // opens on the current month
         onLoad={handleLoad}
         scrollsToTop={false}
         showsVerticalScrollIndicator={false}

@@ -2,6 +2,7 @@ import { useColorScheme } from '@/hooks/use-color-scheme';
 import { useTheme } from '@/hooks/use-theme';
 import {
   applyThemePreference,
+  COLUMN_OPTIONS,
   loadSettings,
   saveSettings,
   Settings,
@@ -27,6 +28,8 @@ const SETTINGS: ToggleSetting[] = [
   { id: 'setting-3', label: 'Placeholder setting 3', description: 'Description of what this does', defaultValue: false },
   { id: 'setting-4', label: 'Placeholder setting 4', description: 'Short description of what this does', defaultValue: true },
 ];
+
+const COLUMN_LABELS = COLUMN_OPTIONS.map((n) => ({ id: n, label: String(n) }));
 
 const THEME_OPTIONS: { id: ThemePreference; label: string }[] = [
   { id: 'light', label: 'Light' },
@@ -54,6 +57,8 @@ export default function UserSettings({ onBack }: Props) {
     applyThemePreference(themePreference);
     update({ ...settings, theme: themePreference });
   };
+
+  const setColumns = (columns: number) => update({ ...settings, columns });
 
   const toggle = (id: string, value: boolean) =>
     update({ ...settings, toggles: { ...settings.toggles, [id]: value } });
@@ -85,7 +90,7 @@ export default function UserSettings({ onBack }: Props) {
         <ThemedView themeColor='backgroundElement' style={[styles.card, styles.themeCard]}>
           <ThemedText key={`label-${scheme}`} style={styles.label}>Theme</ThemedText>
           <ThemedText key={`desc-${scheme}`} themeColor='textSecondary' type='small'>
-            Automatic uses your phone's theme
+            Automatic uses your phone's light or dark setting
           </ThemedText>
           <ThemedView themeColor='backgroundSelected' style={styles.segments}>
             {THEME_OPTIONS.map((option) => {
@@ -97,6 +102,38 @@ export default function UserSettings({ onBack }: Props) {
                   accessibilityRole="button"
                   accessibilityState={{ selected }}
                   accessibilityLabel={`${option.label} theme`}
+                  style={[
+                    styles.segment,
+                    selected && { backgroundColor: theme.accentPrimary },
+                  ]}
+                >
+                  <ThemedText
+                    themeColor={selected ? 'accentSecondary' : 'text'}
+                    style={styles.segmentText}
+                  >
+                    {option.label}
+                  </ThemedText>
+                </Pressable>
+              );
+            })}
+          </ThemedView>
+        </ThemedView>
+
+        <ThemedView themeColor='backgroundElement' style={[styles.card, styles.themeCard]}>
+          <ThemedText style={styles.label}>Squares per row</ThemedText>
+          <ThemedText themeColor='textSecondary' type='small'>
+            How many dates fit in one row of the calendar
+          </ThemedText>
+          <ThemedView themeColor='backgroundSelected' style={styles.segments}>
+            {COLUMN_LABELS.map((option) => {
+              const selected = settings.columns === option.id;
+              return (
+                <Pressable
+                  key={option.id}
+                  onPress={() => setColumns(option.id)}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected }}
+                  accessibilityLabel={`${option.label} squares per row`}
                   style={[
                     styles.segment,
                     selected && { backgroundColor: theme.accentPrimary },
@@ -157,7 +194,7 @@ const styles = StyleSheet.create({
   title: { fontSize: 30, lineHeight: 34, fontWeight: '700', marginBottom: 16 },
   card: { borderRadius: 14, overflow: 'hidden' },
   themeCard: { padding: 16, marginBottom: 16 },
-  segments: { flexDirection: 'row', borderRadius: 10, padding: 3, marginTop: 10 },
+  segments: { flexDirection: 'row', borderRadius: 10, padding: 3, marginTop: 12 },
   segment: { flex: 1, alignItems: 'center', paddingVertical: 8, borderRadius: 8 },
   segmentText: { fontWeight: 600 },
   row: {

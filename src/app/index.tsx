@@ -1,5 +1,6 @@
 import { getImageMap } from '@/entryStorage';
 import { getCameraPhoto } from '@/getCameraPhoto';
+import { loadSettings } from '@/settingsStorage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import InfiniteCalendar from '../components/InfiniteCalendar';
@@ -8,10 +9,12 @@ import { setDraftImage } from '../draftStore';
 export default function Home() {
   const router = useRouter();
   const [images, setImages] = useState<Record<string, string>>({});
+  const [columns, setColumns] = useState(() => loadSettings().columns);
 
   useFocusEffect(
     useCallback(() => {
       setImages(getImageMap());
+      setColumns(loadSettings().columns);
     }, [])
   );
 
@@ -28,6 +31,7 @@ export default function Home() {
   return (
     <InfiniteCalendar
       images={images}
+      columns={columns}
       onAddPress={handleAdd}
       onDatePress={(date) => openEditor(date)}
       onOptionPress={(id) => {
