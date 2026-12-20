@@ -17,18 +17,21 @@ Here is how the app looks:<br/>
    <img width="190" alt="Date editor" src="https://github.com/user-attachments/assets/83baeac6-1158-46b3-811c-164127646b05" />
    <img width="190" alt="Settings" src="https://github.com/user-attachments/assets/6e58e40f-7cbf-4a79-b780-1b743d5071d3" />
 </p>
+It supports both light and dark themes.
+The settings page is a bit outdated, it now has more settings.
 
 ## How to use
 - Click any date to edit it
 - Hold the plus button to access navigation bar
 - Click the plus button to take a picture for the current day
 - From the navigation bar you can either go to the current date, if you scrolled to far, or go to the settings
+- After adding a photo to a date, you can click it to view it in full screen mode or save it in your gallery
 
 ## How to install
 
 For Android:
-- Download the APK file from [Expo](https://expo.dev/accounts/waribas/projects/plus-day/builds/80ef08a4-2b2a-4f49-9559-0ab1ccd95c8a) (If the link doesn't work then download the latest version from the [Releases](https://github.com/D9m9nt9d/my-app/blob/master/releases))
-- Install it, it may show "App blocked" in that case click "More details" then "Install anyway" (images provided below).
+- Download the APK file from [Expo](https://expo.dev/accounts/waribas/projects/plus-day/builds/80ef08a4-2b2a-4f49-9559-0ab1ccd95c8a) or from the [Releases](https://github.com/D9m9nt9d/my-app/releases)
+- Install it, it may show "App blocked" in that case click "More details" then "Install anyway".
 - You should see the standalone app on your home screen. And you should be able to open it.
 <img width="150" alt="Install one" src="https://github.com/user-attachments/assets/7b40ab29-211d-4403-b1cd-401ab89edcc1" />
 <img width="150" alt="Install two" src="https://github.com/user-attachments/assets/b0fa310a-35e5-41e0-8819-1652486b07a5" />
