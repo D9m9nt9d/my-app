@@ -63,6 +63,22 @@ function previewUri(dir: Directory): string | null {
   return preview ? preview.uri : null;
 }
 
+export function resetEntryCaches() {
+  imageMapCache = null;
+  storyMapCache = null;
+}
+
+// date key -> true when the day has a story, built once, updated by saveEntry
+let storyMapCache: Record<string, boolean> | null = null;
+
+function updateStoryCache(key: string, hasStory: boolean) {
+  if (!storyMapCache || (storyMapCache[key] ?? false) === hasStory) return;
+  const next = { ...storyMapCache };
+  if (hasStory) next[key] = true;
+  else delete next[key];
+  storyMapCache = next;
+}
+
 // the map gets a new identity only when something actually changed
 function updateImageCache(key: string, uri: string | null) {
   if (!imageMapCache || (imageMapCache[key] ?? null) === uri) return;
@@ -81,6 +97,7 @@ export async function saveEntry(date: Date, entry: DateEntry) {
   if (!entry.imageUri && !entry.story) {
     if (dir.exists) dir.delete();
     updateImageCache(key, null);
+    updateStoryCache(key, false);
     return;
   }
 
@@ -105,6 +122,7 @@ export async function saveEntry(date: Date, entry: DateEntry) {
   }
 
   updateImageCache(key, previewUri(dir));
+  updateStoryCache(key, entry.story.length > 0);
 }
 
 // date key -> uri of the newest thumbnail (or the full image if there is none), used for the calendar previews
@@ -121,5 +139,22 @@ export function getImageMap(): Record<string, string> {
     }
   }
   imageMapCache = map;
+  return map;
+}
+
+// date keys of the days that have a story written
+export function getStoryMap(): Record<string, boolean> {
+  if (storyMapCache) return storyMapCache;
+
+  const map: Record<string, boolean> = {};
+  const root = entriesRoot();
+  if (root.exists) {
+    for (const item of root.list()) {
+      if (!(item instanceof Directory)) continue;
+      const storyFile = new File(item, 'story.txt');
+      if (storyFile.exists && storyFile.textSync().length > 0) map[item.name] = true;
+    }
+  }
+  storyMapCache = map;
   return map;
 }

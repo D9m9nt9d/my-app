@@ -1,6 +1,8 @@
-import { MONTH_NAMES } from '@/constants/date';
+import { MONTH_NAMES, WEEKDAY_NAMES } from '@/constants/date';
 import { toDateKey } from '@/entryStorage';
+import { hapticHold, hapticTap } from '@/haptics';
 import { useTheme } from '@/hooks/use-theme';
+import type { CalendarStyle } from '@/settingsStorage';
 import { FlashList, FlashListRef } from '@shopify/flash-list';
 import { Image } from 'expo-image';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -39,6 +41,7 @@ type Month = {
 };
 
 const NO_IMAGES: Record<string, string> = {};
+const NO_STORIES: Record<string, boolean> = {};
 
 const getTodayValue = () => {
   const now = new Date();
@@ -102,8 +105,13 @@ type MonthSectionProps = {
   item: Month;
   cell: number;
   columns: number;
+  calendarStyle: CalendarStyle;
   todayValue: number;
+  weekdayLetters: boolean;
+  highlightStories: boolean;
+  dimEmpty: boolean;
   images: Record<string, string>;
+  stories: Record<string, boolean>;
   onDatePress: (date: Date) => void;
 };
 
@@ -114,15 +122,20 @@ function sameMonthProps(prev: MonthSectionProps, next: MonthSectionProps) {
     prev.item !== next.item ||
     prev.cell !== next.cell ||
     prev.columns !== next.columns ||
+    prev.calendarStyle !== next.calendarStyle ||
     prev.todayValue !== next.todayValue ||
+    prev.weekdayLetters !== next.weekdayLetters ||
+    prev.highlightStories !== next.highlightStories ||
+    prev.dimEmpty !== next.dimEmpty ||
     prev.onDatePress !== next.onDatePress
   ) {
     return false;
   }
-  if (prev.images === next.images) return true;
+  if (prev.images === next.images && prev.stories === next.stories) return true;
   for (let day = 1; day <= next.item.days; day++) {
     const key = toDateKey(new Date(next.item.year, next.item.month, day));
     if (prev.images[key] !== next.images[key]) return false;
+    if (prev.stories[key] !== next.stories[key]) return false;
   }
   return true;
 }
@@ -132,15 +145,25 @@ const MonthSection = memo(function MonthSection({
   item,
   cell,
   columns,
+  calendarStyle,
   todayValue,
+  weekdayLetters,
+  highlightStories,
+  dimEmpty,
   images,
+  stories,
   onDatePress,
 }: {
   item: Month;
   cell: number;
   columns: number;
+  calendarStyle: CalendarStyle;
   todayValue: number;
+  weekdayLetters: boolean;
+  highlightStories: boolean;
+  dimEmpty: boolean;
   images: Record<string, string>;
+  stories: Record<string, boolean>;
   onDatePress: (date: Date) => void;
 }) {
   const theme = useTheme()
@@ -152,16 +175,25 @@ const MonthSection = memo(function MonthSection({
   const todayM = Math.floor((todayValue % 10000) / 100);
   const todayD = todayValue % 100;
 
+  const minimal = calendarStyle === 'minimal';
+
   const rows = [];
   for (let row = 0; row < item.rows; row++) {
     const cells = [];
     for (let col = 0; col < columns; col++) {
       const day = row * columns + col + 1;
       if (day > item.days) break;
+      
       const isToday = item.year === todayY && item.month === todayM && day === todayD;
       const fullDate = `${day} ${MONTH_NAMES[item.month]} ${item.year}`
-      const imageUri = images[toDateKey(new Date(item.year, item.month, day))];
+      const dateKey = toDateKey(new Date(item.year, item.month, day));
+      const imageUri = images[dateKey];
       const hasImage = !!imageUri;
+      const hasStory = !!stories[dateKey];
+      const letter = weekdayLetters
+        ? WEEKDAY_NAMES[new Date(item.year, item.month, day).getDay()][0]
+        : null;
+      
       cells.push(
         <Pressable
           key={col}
@@ -169,12 +201,16 @@ const MonthSection = memo(function MonthSection({
           accessibilityRole="button"
           accessibilityLabel={fullDate}
           style={({ pressed }) => [
-            styles.square, style,
-            { backgroundColor: theme.backgroundElement },
+            styles.square,
+            style,
+            minimal
+              ? { borderRadius: squareSize / 2, backgroundColor: 'transparent' }
+              : { backgroundColor: theme.backgroundElement },
             isToday && (hasImage
               ? [styles.squareTodayImage, { borderColor: theme.accentPrimary }]
               : { backgroundColor: theme.accentPrimary }
             ),
+            dimEmpty && !hasImage && !hasStory && !isToday && styles.squareDimmed,
             pressed && { opacity: 0.8 },
           ]}
         >
@@ -185,15 +221,37 @@ const MonthSection = memo(function MonthSection({
               contentFit="cover"
               recyclingKey={imageUri}
             />)
-            : (<ThemedText
-              type='custom'
-              style={[
-                styles.dayText,
-                isToday && [styles.dayTextToday, { color: theme.accentSecondary }],
-              ]}
-            >{day}
-            </ThemedText>)
+            : (<>
+              <ThemedText
+                type='custom'
+                style={[
+                  styles.dayText,
+                  minimal && { color: theme.textSecondary },
+                  isToday && [styles.dayTextToday, { color: theme.accentSecondary }],
+                ]}
+              >{day}
+              </ThemedText>
+              {letter && (
+                <ThemedText
+                  type='custom'
+                  style={[
+                    styles.weekdayLetter,
+                    { color: isToday ? theme.accentSecondary : theme.textSecondary },
+                  ]}
+                >{letter}
+                </ThemedText>
+              )}
+            </>)
           }
+          {highlightStories && hasStory && (
+            <View
+              style={[
+                styles.storyDot,
+                { backgroundColor: isToday && !hasImage ? theme.accentSecondary : theme.accentPrimary },
+                hasImage && styles.storyDotOnImage,
+              ]}
+            />
+          )}
         </Pressable>
       );
     }
@@ -206,9 +264,21 @@ const MonthSection = memo(function MonthSection({
 
   return (
     <View style={{ height: item.height }}>
-      <View style={styles.header}>
-        <ThemedText type='custom' style={styles.monthText}>{MONTH_NAMES[item.month]}</ThemedText>
-        <ThemedText type='custom' style={styles.yearText}>{item.year}</ThemedText>
+      <View
+        style={[
+          styles.header,
+          minimal && [styles.headerMinimal, { borderBottomColor: theme.backgroundSelected }],
+        ]}
+      >
+        <ThemedText type='custom' style={minimal ? styles.monthTextMinimal : styles.monthText}>
+          {minimal ? MONTH_NAMES[item.month].toUpperCase() : MONTH_NAMES[item.month]}
+        </ThemedText>
+        <ThemedText
+          type='custom'
+          style={minimal ? [styles.yearTextMinimal, { color: theme.textSecondary }] : styles.yearText}
+        >
+          {item.year}
+        </ThemedText>
       </View>
       {rows}
     </View>
@@ -289,8 +359,14 @@ function AddButton({
         >
           <View style={styles.fabClip}>
             <Pressable
-              onPress={onPress}
-              onLongPress={() => setBarOpen(true)}
+              onPress={() => {
+                hapticTap();
+                onPress?.();
+              }}
+              onLongPress={() => {
+                hapticHold();
+                setBarOpen(true);
+              }}
               delayLongPress={HOLD_MS}
               disabled={open}
               accessibilityRole="button"
@@ -312,6 +388,7 @@ function AddButton({
                 <Pressable
                   key={option.id}
                   onPress={() => {
+                    hapticTap();
                     setBarOpen(false);
                     onOptionPress?.(option.id);
                   }}
@@ -341,13 +418,23 @@ export default function InfiniteCalendar({
   onOptionPress,
   onDatePress,
   images = NO_IMAGES,
+  stories = NO_STORIES,
+  weekdayLetters = false,
+  highlightStories = false,
+  dimEmpty = false,
   columns = 5,
+  calendarStyle = 'classic',
 }: {
   onAddPress?: () => void;
   onOptionPress?: (id: string) => void;
   onDatePress?: (date: Date) => void;
   images?: Record<string, string>; // date key (YYYY-MM-DD) -> image uri
+  stories?: Record<string, boolean>; // date key -> has a story
+  weekdayLetters?: boolean;
+  highlightStories?: boolean;
+  dimEmpty?: boolean;
   columns?: number;
+  calendarStyle?: CalendarStyle;
 }) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -386,11 +473,17 @@ setTimeout(() => {
   const onDatePressRef = useRef(onDatePress);
   onDatePressRef.current = onDatePress;
   const handleDatePress = useCallback(
-    (date: Date) => onDatePressRef.current?.(date),
+    (date: Date) => {
+      hapticTap();
+      onDatePressRef.current?.(date);
+    },
     []
   );
 
-  const extraData = useMemo(() => ({ images, todayValue }), [images, todayValue]);
+  const extraData = useMemo(
+    () => ({ images, stories, todayValue, calendarStyle, weekdayLetters, highlightStories, dimEmpty }),
+    [images, stories, todayValue, calendarStyle, weekdayLetters, highlightStories, dimEmpty]
+  );
 
   const renderItem = useCallback(
     ({ item }: { item: Month }) => (
@@ -399,11 +492,16 @@ setTimeout(() => {
         cell={cell}
         columns={columns}
         todayValue={todayValue}
+        calendarStyle={calendarStyle}
+        weekdayLetters={weekdayLetters}
+        highlightStories={highlightStories}
+        dimEmpty={dimEmpty}
         images={images}
+        stories={stories}
         onDatePress={handleDatePress}
       />
     ),
-    [cell, columns, todayValue, images, handleDatePress]
+    [cell, columns, calendarStyle, todayValue, weekdayLetters, highlightStories, dimEmpty, images, stories, handleDatePress]
   );
 
   return (
@@ -445,6 +543,18 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     overflow: 'hidden',
   },
+  headerMinimal: {
+    marginHorizontal: 12,
+    paddingHorizontal: 0,
+    paddingBottom: 8,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  monthTextMinimal: { fontSize: 20, fontWeight: 700, letterSpacing: 1.5 },
+  yearTextMinimal: { fontSize: 20, fontWeight: 400, marginLeft: 8 },
+  squareDimmed: { opacity: 0.4 },
+  weekdayLetter: { fontSize: 10, lineHeight: 12, opacity: 0.7 },
+  storyDot: { position: 'absolute', bottom: 6, width: 5, height: 5, borderRadius: 3 },
+  storyDotOnImage: { borderWidth: 1, borderColor: '#fff' },
   squareTodayImage: { borderWidth: 2 },
   monthText: { fontSize: 28, fontWeight: 700 },
   yearText: { fontSize: 28, fontWeight: 400, opacity: 0.8, marginLeft: 8 },

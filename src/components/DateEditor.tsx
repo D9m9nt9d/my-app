@@ -1,6 +1,8 @@
 import { MONTH_NAMES, WEEKDAY_NAMES } from '@/constants/date';
+import { hapticSuccess } from '@/haptics';
 import { useTheme } from '@/hooks/use-theme';
 import { saveToGallery } from '@/saveToGallery';
+import { CONFIRM_DISCARD, isEnabled } from '@/settingsStorage';
 import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
 import {
@@ -27,6 +29,7 @@ const STORY_PLACEHOLDERS = [
   'Write a short story about this day...',
   'Who were you with, and what did you do?',
   'What would make you remember this day in details after a year?',
+  'Capture this day now and relive it later...',
 ];
 
 export type DateEntry = {
@@ -89,7 +92,7 @@ export default function DateEditor({ date, initial, draftImageUri, onSave, onCan
   };
 
   const handleCancel = () => {
-    if (!dirty) return leaveEditing();
+    if (!dirty || !isEnabled(CONFIRM_DISCARD)) return leaveEditing();
     Alert.alert('Discard changes?', 'Your changes to this date will be lost.', [
       { text: 'Keep editing', style: 'cancel' },
       { text: 'Discard', style: 'destructive', onPress: leaveEditing },
@@ -111,6 +114,7 @@ export default function DateEditor({ date, initial, draftImageUri, onSave, onCan
     setSaving(true);
     try {
       await onSave({ imageUri, story });
+      hapticSuccess();
     } finally {
       setSaving(false);
     }
