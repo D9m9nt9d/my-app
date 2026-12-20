@@ -1,11 +1,13 @@
 import { MONTH_NAMES, WEEKDAY_NAMES } from '@/constants/date';
 import { useTheme } from '@/hooks/use-theme';
+import { saveToGallery } from '@/saveToGallery';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
 import {
   Alert,
   Image,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -46,6 +48,8 @@ export default function DateEditor({ date, initial, draftImageUri, onSave, onCan
   );
   const [story, setStory] = useState(initial?.story ?? '');
   const [saving, setSaving] = useState(false);
+  const [viewing, setViewing] = useState(false);
+  const [galleryStatus, setGalleryStatus] = useState<'idle' | 'saving' | 'saved' | 'failed'>('idle');
   const hasSaved = !!(initial?.imageUri || initial?.story);
   const [editing, setEditing] = useState(!hasSaved || !!draftImageUri);
   const [placeholder] = useState(() => STORY_PLACEHOLDERS[Math.floor(Math.random() * STORY_PLACEHOLDERS.length)]);
@@ -57,7 +61,6 @@ export default function DateEditor({ date, initial, draftImageUri, onSave, onCan
     const result = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
       allowsEditing: true,
-      aspect: [4, 3],
       quality: 0.8,
     });
     if (!result.canceled) setImageUri(result.assets[0].uri);
@@ -71,6 +74,17 @@ export default function DateEditor({ date, initial, draftImageUri, onSave, onCan
     } else {
       onCancel();
     }
+  };
+
+  const openViewer = () => {
+    setGalleryStatus('idle');
+    setViewing(true);
+  };
+
+  const handleSaveToGallery = async () => {
+    if (!imageUri || galleryStatus === 'saving' || galleryStatus === 'saved') return;
+    setGalleryStatus('saving');
+    setGalleryStatus((await saveToGallery(imageUri)) ? 'saved' : 'failed');
   };
 
   const handleCancel = () => {
@@ -115,7 +129,14 @@ export default function DateEditor({ date, initial, draftImageUri, onSave, onCan
         {/* main image */}
         {(imageUri || editing) && <View style={styles.imageBox} >
           {imageUri ? (
-            <Image source={{ uri: imageUri }} style={styles.image} />
+            <Pressable
+              onPress={openViewer}
+              accessibilityRole="imagebutton"
+              accessibilityLabel="View full image"
+              style={styles.imageBox}
+            >
+              <Image source={{ uri: imageUri }} style={styles.image} />
+            </Pressable>
           ) : (
             <Pressable
               onPress={pickImage}
@@ -206,6 +227,43 @@ export default function DateEditor({ date, initial, draftImageUri, onSave, onCan
         </Pressable>
         </>)}
       </ThemedView>
+
+      <Modal
+        visible={viewing && !!imageUri}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setViewing(false)}
+        statusBarTranslucent
+      >
+        <Pressable
+          style={[styles.viewer, { backgroundColor: theme.background }]}
+          onPress={() => setViewing(false)}
+          accessibilityRole="button"
+          accessibilityLabel="Close full image"
+        >
+          {imageUri && (
+            <Image source={{ uri: imageUri }} style={styles.viewerImage} resizeMode="contain" />
+          )}
+          <Pressable
+            onPress={handleSaveToGallery}
+            disabled={galleryStatus === 'saving' || galleryStatus === 'saved'}
+            accessibilityRole="button"
+            accessibilityLabel="Save to gallery"
+            style={({ pressed }) => [
+              styles.viewerSave,
+              { backgroundColor: theme.accentPrimary, bottom: insets.bottom + 24 },
+              galleryStatus === 'saved' || galleryStatus === 'saving' ? styles.viewerSaved : pressed && styles.pressed,
+            ]}
+          >
+            <ThemedText themeColor='accentSecondary' style={styles.btnSaveText}>
+              {galleryStatus === 'saving' ? 'Save to gallery'
+                : galleryStatus === 'saved' ? 'Saved to gallery'
+                : galleryStatus === 'failed' ? 'Couldn\'t save, tap to retry'
+                : 'Save to gallery'}
+            </ThemedText>
+          </Pressable>
+        </Pressable>
+      </Modal>
     </KeyboardAvoidingView>
   );
 }
@@ -222,6 +280,18 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
   },
   image: StyleSheet.absoluteFill,
+  viewer: { flex: 1, justifyContent: 'center' },
+  viewerSaved: { opacity: 0.5 },
+  viewerSave: {
+    position: 'absolute',
+    alignSelf: 'center',
+    paddingHorizontal: 24,
+    height: 52,
+    borderRadius: 26,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  viewerImage: { width: '100%', height: '100%' },
   placeholder: { flex: 1, alignItems: 'center', justifyContent: 'center' },
   placeholderPlus: { fontSize: 40, color: '#2563eb', lineHeight: 44 },
   placeholderText: { fontSize: 16, marginTop: 4 },

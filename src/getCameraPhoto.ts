@@ -13,7 +13,6 @@ export const getCameraPhoto = async () => {
   const result = await ImagePicker.launchCameraAsync({
     mediaTypes: ['images'],
     allowsEditing: true,
-    aspect: [4, 3],
     quality: 0.8,
   });
   if (result.canceled) return;
