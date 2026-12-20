@@ -311,9 +311,13 @@ export default function InfiniteCalendar({
   const listRef = useRef<FlashListRef<Month>>(null);
 
   const [ready, setReady] = useState(false);
-  const handleLoad = useCallback(() => {
-    listRef.current?.scrollToIndex({ index: RANGE, animated: true }).finally(() => setReady(true));
-  }, []);
+  const handleLoad = () => {
+    setTimeout(() => {
+      listRef.current?.scrollToIndex({ index: RANGE, animated: false })
+      setReady(true)
+    }, 100);
+    // listRef.current?.scrollToIndex({ index: RANGE, animated: true }).finally(() => setReady(true));
+  }
 
   const handleOptionPress = useCallback(
     (id: string) => {
@@ -337,7 +341,7 @@ export default function InfiniteCalendar({
     ({ item }: { item: Month }) => (
       <MonthSection item={item} cell={cell} columns={columns} images={images} onDatePress={handleDatePress} />
     ),
-    [cell, images, handleDatePress]
+    [cell, columns, images, handleDatePress]
   );
 
   return (

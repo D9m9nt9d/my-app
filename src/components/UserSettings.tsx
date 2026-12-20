@@ -4,6 +4,7 @@ import {
   applyThemePreference,
   COLUMN_OPTIONS,
   loadSettings,
+  SAVE_TO_GALLERY,
   saveSettings,
   Settings,
   ThemePreference,
@@ -21,12 +22,8 @@ type ToggleSetting = {
   defaultValue: boolean;
 };
 
-// placeholders, replace with the real settings later
 const SETTINGS: ToggleSetting[] = [
-  { id: 'setting-1', label: 'Placeholder setting 1', description: 'This setting is very important, because it does a lot of stuff', defaultValue: true },
-  { id: 'setting-2', label: 'Placeholder setting 2', description: 'Lorem ipsum dolor sit amet, consectetur adipisicing elit. Voluptatibus sunt explicabo, harum eveniet consectetur debitis? Nesciunt rerum odio eaque, minus, enim eligendi veritatis repudiandae aut repellat optio id quis animi.', defaultValue: false },
-  { id: 'setting-3', label: 'Placeholder setting 3', description: 'Description of what this does', defaultValue: false },
-  { id: 'setting-4', label: 'Placeholder setting 4', description: 'Short description of what this does', defaultValue: true },
+  { id: SAVE_TO_GALLERY, label: 'Save photos to gallery', description: 'Photos you take with the plus button are also saved to your phone gallery. It\'s a copy, so deleting them later won\'t affect the app', defaultValue: false },
 ];
 
 const COLUMN_LABELS = COLUMN_OPTIONS.map((n) => ({ id: n, label: String(n) }));
@@ -37,12 +34,108 @@ const THEME_OPTIONS: { id: ThemePreference; label: string }[] = [
   { id: 'system', label: 'Automatic' },
 ];
 
+type SegmentedSettingProps<T extends string | number> = {
+  label: string;
+  description: string;
+  options: { id: T; label: string }[];
+  value: T;
+  onChange: (value: T) => void;
+};
+
+function SegmentedSetting<T extends string | number>({
+  label,
+  description,
+  options,
+  value,
+  onChange,
+}: SegmentedSettingProps<T>) {
+  const theme = useTheme();
+  const scheme = useColorScheme();
+
+  return (
+    <ThemedView themeColor='backgroundElement' style={[styles.card, styles.themeCard]}>
+      <ThemedText key={`label-${scheme}`} style={styles.label}>{label}</ThemedText>
+      <ThemedText key={`desc-${scheme}`} themeColor='textSecondary' type='small'>
+        {description}
+      </ThemedText>
+      <ThemedView themeColor='backgroundSelected' style={styles.segments}>
+        {options.map((option) => {
+          const selected = value === option.id;
+          return (
+            <Pressable
+              key={option.id}
+              onPress={() => onChange(option.id)}
+              accessibilityRole="button"
+              accessibilityState={{ selected }}
+              accessibilityLabel={`${label}: ${option.label}`}
+              style={[
+                styles.segment,
+                selected && { backgroundColor: theme.accentPrimary },
+              ]}
+            >
+              <ThemedText
+                themeColor={selected ? 'accentSecondary' : 'text'}
+                style={styles.segmentText}
+              >
+                {option.label}
+              </ThemedText>
+            </Pressable>
+          );
+        })}
+      </ThemedView>
+    </ThemedView>
+  );
+}
+
+function ToggleSettings({
+  values,
+  onChange,
+}: {
+  values: Record<string, boolean>;
+  onChange: (id: string, value: boolean) => void;
+}) {
+  const theme = useTheme();
+
+  return (
+    <ThemedView themeColor='backgroundElement' style={styles.card}>
+      {SETTINGS.map((setting, index) => {
+        const value = values[setting.id] ?? setting.defaultValue;
+        return (
+          <View
+            key={setting.id}
+            style={[
+              styles.row,
+              index < SETTINGS.length - 1 && {
+                borderBottomWidth: StyleSheet.hairlineWidth,
+                borderBottomColor: theme.backgroundSelected,
+              },
+            ]}
+          >
+            <View style={styles.rowText}>
+              <ThemedText style={styles.label}>{setting.label}</ThemedText>
+              <ThemedText themeColor='textSecondary' type='small'>
+                {setting.description}
+              </ThemedText>
+            </View>
+            <Switch
+              value={value}
+              onValueChange={(next) => onChange(setting.id, next)}
+              trackColor={{ true: theme.accentPrimary, false: theme.track }}
+              thumbColor={value ? theme.accentSecondary : theme.thumb}
+              accessibilityLabel={setting.label}
+            />
+          </View>
+        );
+      })}
+    </ThemedView>
+  );
+}
+
 type Props = {
   onBack?: () => void;
 };
 
 export default function UserSettings({ onBack }: Props) {
-  const theme = useTheme();
   const scheme = useColorScheme();
   const insets = useSafeAreaInsets();
 
@@ -87,101 +180,26 @@ export default function UserSettings({ onBack }: Props) {
 
         <ThemedText key={`title-${scheme}`} style={styles.title}>Settings</ThemedText>
 
-        <ThemedView themeColor='backgroundElement' style={[styles.card, styles.themeCard]}>
-          <ThemedText key={`label-${scheme}`} style={styles.label}>Theme</ThemedText>
-          <ThemedText key={`desc-${scheme}`} themeColor='textSecondary' type='small'>
-            Automatic uses your phone's light or dark setting
-          </ThemedText>
-          <ThemedView themeColor='backgroundSelected' style={styles.segments}>
-            {THEME_OPTIONS.map((option) => {
-              const selected = settings.theme === option.id;
-              return (
-                <Pressable
-                  key={option.id}
-                  onPress={() => setThemePreference(option.id)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={`${option.label} theme`}
-                  style={[
-                    styles.segment,
-                    selected && { backgroundColor: theme.accentPrimary },
-                  ]}
-                >
-                  <ThemedText
-                    themeColor={selected ? 'accentSecondary' : 'text'}
-                    style={styles.segmentText}
-                  >
-                    {option.label}
-                  </ThemedText>
-                </Pressable>
-              );
-            })}
-          </ThemedView>
-        </ThemedView>
+        <SegmentedSetting
+          label="Theme"
+          description="Automatic uses your phone's light or dark setting"
+          options={THEME_OPTIONS}
+          value={settings.theme}
+          onChange={setThemePreference}
+        />
 
-        <ThemedView themeColor='backgroundElement' style={[styles.card, styles.themeCard]}>
-          <ThemedText style={styles.label}>Squares per row</ThemedText>
-          <ThemedText themeColor='textSecondary' type='small'>
-            How many dates fit in one row of the calendar
-          </ThemedText>
-          <ThemedView themeColor='backgroundSelected' style={styles.segments}>
-            {COLUMN_LABELS.map((option) => {
-              const selected = settings.columns === option.id;
-              return (
-                <Pressable
-                  key={option.id}
-                  onPress={() => setColumns(option.id)}
-                  accessibilityRole="button"
-                  accessibilityState={{ selected }}
-                  accessibilityLabel={`${option.label} squares per row`}
-                  style={[
-                    styles.segment,
-                    selected && { backgroundColor: theme.accentPrimary },
-                  ]}
-                >
-                  <ThemedText
-                    themeColor={selected ? 'accentSecondary' : 'text'}
-                    style={styles.segmentText}
-                  >
-                    {option.label}
-                  </ThemedText>
-                </Pressable>
-              );
-            })}
-          </ThemedView>
-        </ThemedView>
+        <SegmentedSetting
+          label="Squares per row"
+          description="How many dates fit in one row of the calendar"
+          options={COLUMN_LABELS}
+          value={settings.columns}
+          onChange={setColumns}
+        />
 
-        <ThemedView themeColor='backgroundElement' style={styles.card}>
-          {SETTINGS.map((setting, index) => {
-            const value = settings.toggles[setting.id] ?? setting.defaultValue
-            return (
-              <View
-                key={setting.id}
-                style={[
-                  styles.row,
-                  index < SETTINGS.length - 1 && {
-                    borderBottomWidth: StyleSheet.hairlineWidth,
-                    borderBottomColor: theme.backgroundSelected,
-                  },
-                ]}
-              >
-                <View style={styles.rowText}>
-                  <ThemedText style={styles.label} >{setting.label}</ThemedText>
-                  <ThemedText themeColor='textSecondary' type='small'>
-                    {setting.description}
-                  </ThemedText>
-                </View>
-                <Switch
-                  value={value}
-                  onValueChange={(value) => toggle(setting.id, value)}
-                  trackColor={{ true: theme.accentPrimary, false: theme.track }}
-                  thumbColor={value ? theme.accentSecondary : theme.thumb}
-                  accessibilityLabel={setting.label}
-                />
-              </View>
-            )
-          })}
-        </ThemedView>
+        <ToggleSettings
+          values={settings.toggles}
+          onChange={toggle}
+        />
       </ScrollView>
     </ThemedView>
   );

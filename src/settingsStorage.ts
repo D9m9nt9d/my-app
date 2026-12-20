@@ -4,6 +4,7 @@ import { Appearance } from 'react-native';
 // documents/settings.json
 export type ThemePreference = 'light' | 'dark' | 'system';
 
+export const SAVE_TO_GALLERY = 'save-to-gallery';
 export const COLUMN_OPTIONS = [3, 4, 5, 6, 7];
 
 export type Settings = {

@@ -1,6 +1,7 @@
 import { getImageMap } from '@/entryStorage';
 import { getCameraPhoto } from '@/getCameraPhoto';
-import { loadSettings } from '@/settingsStorage';
+import { saveToGallery } from '@/saveToGallery';
+import { loadSettings, SAVE_TO_GALLERY } from '@/settingsStorage';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import InfiniteCalendar from '../components/InfiniteCalendar';
@@ -25,7 +26,9 @@ export default function Home() {
 
   const handleAdd = async () => {
     const uri = await getCameraPhoto()
-    if (uri) openEditor(new Date(), uri);
+    if (!uri) return;
+    if (loadSettings().toggles[SAVE_TO_GALLERY] ?? false) saveToGallery(uri);
+    openEditor(new Date(), uri);
   };
 
   return (
