@@ -6,6 +6,7 @@ import { Image } from 'expo-image';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   Animated,
+  AppState,
   BackHandler,
   Pressable,
   StyleSheet,
@@ -39,11 +40,45 @@ type Month = {
 
 const NO_IMAGES: Record<string, string> = {};
 
-const today = new Date();
-const TODAY_Y = today.getFullYear();
-const TODAY_M = today.getMonth();
-const TODAY_D = today.getDate();
-const CURRENT_ABS = TODAY_Y * 12 + TODAY_M; // absolute month index
+const getTodayValue = () => {
+  const now = new Date();
+  return now.getFullYear() * 10000 + now.getMonth() * 100 + now.getDate();
+};
+const monthOfValue = (value: number) => Math.floor(value / 10000) * 12 + Math.floor((value % 10000) / 100);
+
+// stays correct when the day changes while the app is open
+function useTodayValue() {
+  const [value, setValue] = useState(getTodayValue);
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const refresh = () => setValue(getTodayValue());
+    const scheduleMidnight = () => {
+      const now = new Date();
+      const midnight = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1, 0, 0, 1);
+      timer = setTimeout(() => {
+        refresh();
+        scheduleMidnight();
+      }, midnight.getTime() - now.getTime());
+    };
+    scheduleMidnight();
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') {
+        refresh();
+        clearTimeout(timer);
+        scheduleMidnight();
+      }
+    });
+    return () => {
+      clearTimeout(timer);
+      sub.remove();
+    };
+  }, []);
+
+  return value;
+}
+
+const CURRENT_ABS = monthOfValue(getTodayValue()); // absolute month index at launch
 
 const RANGE = 600; // 200 years in each direction
 const FIRST = CURRENT_ABS - RANGE;
@@ -66,6 +101,8 @@ function buildMonths(first: number, last: number, cell: number, columns: number)
 type MonthSectionProps = {
   item: Month;
   cell: number;
+  columns: number;
+  todayValue: number;
   images: Record<string, string>;
   onDatePress: (date: Date) => void;
 };
@@ -76,6 +113,8 @@ function sameMonthProps(prev: MonthSectionProps, next: MonthSectionProps) {
   if (
     prev.item !== next.item ||
     prev.cell !== next.cell ||
+    prev.columns !== next.columns ||
+    prev.todayValue !== next.todayValue ||
     prev.onDatePress !== next.onDatePress
   ) {
     return false;
@@ -93,25 +132,33 @@ const MonthSection = memo(function MonthSection({
   item,
   cell,
   columns,
+  todayValue,
   images,
   onDatePress,
 }: {
   item: Month;
   cell: number;
   columns: number;
+  todayValue: number;
   images: Record<string, string>;
   onDatePress: (date: Date) => void;
 }) {
   const theme = useTheme()
 
   const squareSize = cell - GAP;
+  const style = { width: squareSize, height: squareSize, margin: GAP / 2 }
+
+  const todayY = Math.floor(todayValue / 10000);
+  const todayM = Math.floor((todayValue % 10000) / 100);
+  const todayD = todayValue % 100;
+
   const rows = [];
   for (let row = 0; row < item.rows; row++) {
     const cells = [];
     for (let col = 0; col < columns; col++) {
       const day = row * columns + col + 1;
       if (day > item.days) break;
-      const isToday = item.year === TODAY_Y && item.month === TODAY_M && day === TODAY_D;
+      const isToday = item.year === todayY && item.month === todayM && day === todayD;
       const fullDate = `${day} ${MONTH_NAMES[item.month]} ${item.year}`
       const imageUri = images[toDateKey(new Date(item.year, item.month, day))];
       const hasImage = !!imageUri;
@@ -122,8 +169,8 @@ const MonthSection = memo(function MonthSection({
           accessibilityRole="button"
           accessibilityLabel={fullDate}
           style={({ pressed }) => [
-            styles.square,
-            { width: squareSize, height: squareSize, margin: GAP / 2, backgroundColor: theme.backgroundElement },
+            styles.square, style,
+            { backgroundColor: theme.backgroundElement },
             isToday && (hasImage
               ? [styles.squareTodayImage, { borderColor: theme.accentPrimary }]
               : { backgroundColor: theme.accentPrimary }
@@ -305,23 +352,29 @@ export default function InfiniteCalendar({
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
   const cell = Math.floor((width - SIDE_PADDING * 2) / columns);
+  const todayValue = useTodayValue();
+  const todayValueRef = useRef(todayValue);
+  todayValueRef.current = todayValue;
 
   const months = useMemo(() => buildMonths(FIRST, LAST, cell, columns), [cell, columns]);
 
   const listRef = useRef<FlashListRef<Month>>(null);
 
   const [ready, setReady] = useState(false);
-  const handleLoad = () => {
-    setTimeout(() => {
+  const handleLoad = useCallback(() => {
+setTimeout(() => {
       listRef.current?.scrollToIndex({ index: RANGE, animated: false })
       setReady(true)
     }, 100);
     // listRef.current?.scrollToIndex({ index: RANGE, animated: true }).finally(() => setReady(true));
-  }
+  }, []);
 
   const handleOptionPress = useCallback(
     (id: string) => {
-      if (id === 'today') listRef.current?.scrollToIndex({ index: RANGE, animated: false });
+      if (id === 'today') {
+        const index = RANGE + monthOfValue(todayValueRef.current) - CURRENT_ABS;
+        listRef.current?.scrollToIndex({ index, animated: false });
+      }
       onOptionPress?.(id);
     },
     [onOptionPress]
@@ -337,11 +390,20 @@ export default function InfiniteCalendar({
     []
   );
 
+  const extraData = useMemo(() => ({ images, todayValue }), [images, todayValue]);
+
   const renderItem = useCallback(
     ({ item }: { item: Month }) => (
-      <MonthSection item={item} cell={cell} columns={columns} images={images} onDatePress={handleDatePress} />
+      <MonthSection
+        item={item}
+        cell={cell}
+        columns={columns}
+        todayValue={todayValue}
+        images={images}
+        onDatePress={handleDatePress}
+      />
     ),
-    [cell, columns, images, handleDatePress]
+    [cell, columns, todayValue, images, handleDatePress]
   );
 
   return (
@@ -349,7 +411,7 @@ export default function InfiniteCalendar({
       <FlashList
         ref={listRef}
         data={months}
-        extraData={images}
+        extraData={extraData}
         keyExtractor={(m) => m.key}
         renderItem={renderItem}
         getItemType={(m) => m.rows}
