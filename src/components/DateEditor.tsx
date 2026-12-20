@@ -2,9 +2,10 @@ import { MONTH_NAMES, WEEKDAY_NAMES } from '@/constants/date';
 import { useTheme } from '@/hooks/use-theme';
 import { saveToGallery } from '@/saveToGallery';
 import * as ImagePicker from 'expo-image-picker';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   Alert,
+  BackHandler,
   Image,
   KeyboardAvoidingView,
   Modal,
@@ -94,6 +95,16 @@ export default function DateEditor({ date, initial, draftImageUri, onSave, onCan
       { text: 'Discard', style: 'destructive', onPress: leaveEditing },
     ]);
   };
+
+  // android back button works like Cancel while editing
+  useEffect(() => {
+    if (!editing || viewing) return;
+    const sub = BackHandler.addEventListener('hardwareBackPress', () => {
+      handleCancel();
+      return true;
+    });
+    return () => sub.remove();
+  });
 
   const handleSave = async () => {
     if (saving) return;
