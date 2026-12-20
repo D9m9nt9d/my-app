@@ -84,5 +84,7 @@ export function saveSettings(settings: Settings) {
 }
 
 export function applyThemePreference(theme: ThemePreference) {
+  // the build tool also loads the layout in a web-like environment that has no setColorScheme
+  if (typeof Appearance.setColorScheme !== 'function') return;
   Appearance.setColorScheme(theme === 'system' ? 'auto' : theme);
 }
