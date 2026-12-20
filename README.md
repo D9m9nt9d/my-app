@@ -27,8 +27,8 @@ Here is how the app looks:<br/>
 ## How to install
 
 For Android:
-- Download the [APK file](https://github.com)
-- Install it, then open the app.
-
-For iOS:
-- I do not know.
+- Download the APK file from [Expo](https://expo.dev/accounts/waribas/projects/plus-day/builds/80ef08a4-2b2a-4f49-9559-0ab1ccd95c8a) (If the link doesn't work then download the latest version from the [Releases](https://github.com/D9m9nt9d/my-app/blob/master/releases))
+- Install it, it may show "App blocked" in that case click "More details" then "Install anyway" (images provided below).
+- You should see the standalone app on your home screen. And you should be able to open it.
+<img width="150" alt="Install one" src="https://github.com/user-attachments/assets/7b40ab29-211d-4403-b1cd-401ab89edcc1" />
+<img width="150" alt="Install two" src="https://github.com/user-attachments/assets/b0fa310a-35e5-41e0-8819-1652486b07a5" />
